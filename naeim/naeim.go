@@ -3,10 +3,10 @@ package main
 import "fmt"
 
 func main() {
-	arr := [3]string{"a", "b", "c"} // array: always exactly 3
+	arr := [5]int{1, 2, 3, 4, 5} // array: always exactly 3
 	fmt.Println(arr, len(arr))
 
-	var ids []string // slice: empty for now
+	var ids [1]string // slice: empty for now
 	fmt.Println(ids, len(ids))
 
 	ids = append(ids, "x")
