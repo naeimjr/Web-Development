@@ -15,9 +15,9 @@ type User struct {
 	//user1 = User{
 		//Name:        "Naeim\t \"Minhaj\"",
 		//Age:         24,
-		//Email:       "dm.naeim10@gmail.com",
+		//Email:       "ddddddddddddddddd",
 		//Sex:         "Male",
-		//PhoneNumber: "01736821626",
+		//PhoneNumber: "00000000000",
 	//}
 
 	fmt.Println("Name:", user1.Name)
@@ -29,9 +29,9 @@ type User struct {
 	user2 := User{
 		Name:        "Minhaj\tNaeim",
 		Age:         30,
-		Email:       "dm.minhajsadik@gmail.com",
+		Email:       "ddddddddddddddd",
 		Sex:         "Male",
-		PhoneNumber: "01781583107",
+		PhoneNumber: "000000000000000",
 	}
 	fmt.Println("Name:", user2.Name)
 	fmt.Println("Age:", user2.Age)
