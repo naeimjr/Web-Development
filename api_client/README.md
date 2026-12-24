@@ -2,7 +2,7 @@
 
 This is a small, separate Go module I can use to practice packages, modules, structs, methods, interfaces, context cancellation, HTTP requests, JSON decoding, and error handling.
 
-The program makes a read-only request to the public JSONPlaceholder test API at `/todos/1`, then decodes the JSON response into a `Todo` struct. It does not need an API key.
+The program requests `/todos?userId=1` from the public JSONPlaceholder test API and decodes the JSON array into a slice of `Todo` values. It does not need an API key.
 
 ## Run it
 
@@ -18,8 +18,9 @@ The tests use Go's local `httptest` server, so they do not call the public inter
 ## What to look for
 
 - `go.mod` declares this folder as its own module.
-- `client/todo.go` is a reusable Go package with a `Todo` struct, an interface, and a `GetTodo` method.
+- `client/todo.go` is a reusable Go package with `Todo`, an interface, and the `GetTodo` and `GetTodosByUserID` methods.
+- `GetTodosByUserID` uses a query parameter and returns a slice (`[]Todo`).
 - `context.WithTimeout` in `main.go` puts a time limit on the request.
 - `http.NewRequestWithContext` sends the request with that context.
-- `json.NewDecoder` reads the JSON response into the struct.
-- Errors are wrapped with context, and the tests cover HTTP errors, invalid JSON, and cancellation.
+- `json.NewDecoder` decodes the JSON response into Go values.
+- Errors are returned with context, and the tests cover HTTP errors, invalid JSON, and cancellation.

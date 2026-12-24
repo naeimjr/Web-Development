@@ -27,7 +27,7 @@ func main() {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
-	todo, err := api.GetTodo(ctx, 1)
+	todos, err := api.GetTodosByUserID(ctx, 1)
 	if err != nil {
 		if errors.Is(err, context.DeadlineExceeded) {
 			fmt.Println("request timed out:", err)
@@ -38,12 +38,12 @@ func main() {
 			return
 		}
 
-		fmt.Println("get todo:", err)
+		fmt.Println("get todos:", err)
 		return
 	}
 
-	fmt.Printf("TODO #%d\n", todo.ID)
-	fmt.Printf("User ID: %d\n", todo.UserID)
-	fmt.Printf("Title: %s\n", todo.Title)
-	fmt.Printf("Completed: %t\n", todo.Completed)
+	fmt.Printf("Found %d todos for user 1\n", len(todos))
+	for _, todo := range todos {
+		fmt.Printf("- #%d: %s (completed: %t)\n", todo.ID, todo.Title, todo.Completed)
+	}
 }

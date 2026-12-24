@@ -43,6 +43,61 @@ func TestGetTodoDecodesJSON(t *testing.T) {
 	}
 }
 
+func TestGetTodosByUserIDDecodesJSONSlice(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet {
+			t.Errorf("method = %q, want %q", r.Method, http.MethodGet)
+		}
+		if r.URL.Path != "/todos" {
+			t.Errorf("path = %q, want %q", r.URL.Path, "/todos")
+		}
+		if got := r.URL.Query().Get("userId"); got != "7" {
+			t.Errorf("userId query = %q, want 7", got)
+		}
+		if got := r.Header.Get("Accept"); got != "application/json" {
+			t.Errorf("Accept header = %q, want application/json", got)
+		}
+
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprintln(w, `[
+			{"userId":7,"id":1,"title":"learn Go","completed":false},
+			{"userId":7,"id":2,"title":"write a test","completed":true}
+		]`)
+	}))
+	defer server.Close()
+
+	api, err := New(server.URL, server.Client())
+	if err != nil {
+		t.Fatalf("New() error = %v", err)
+	}
+
+	got, err := api.GetTodosByUserID(context.Background(), 7)
+	if err != nil {
+		t.Fatalf("GetTodosByUserID() error = %v", err)
+	}
+	if len(got) != 2 {
+		t.Fatalf("GetTodosByUserID() returned %d todos, want 2", len(got))
+	}
+	if got[0].ID != 1 || got[0].Title != "learn Go" || got[0].Completed {
+		t.Errorf("first todo = %+v, unexpected fields", got[0])
+	}
+	if got[1].ID != 2 || got[1].Title != "write a test" || !got[1].Completed {
+		t.Errorf("second todo = %+v, unexpected fields", got[1])
+	}
+}
+
+func TestGetTodosByUserIDRejectsZero(t *testing.T) {
+	api, err := New("http://unused.example", nil)
+	if err != nil {
+		t.Fatalf("New() error = %v", err)
+	}
+
+	_, err = api.GetTodosByUserID(context.Background(), 0)
+	if err == nil || !strings.Contains(err.Error(), "user ID must be greater than zero") {
+		t.Fatalf("GetTodosByUserID() error = %v, want a positive-ID validation error", err)
+	}
+}
+
 func TestGetTodoReportsHTTPStatusError(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "not found", http.StatusNotFound)
@@ -73,7 +128,7 @@ func TestGetTodoReportsInvalidJSON(t *testing.T) {
 	}
 
 	_, err = api.GetTodo(context.Background(), 1)
-	if err == nil || !strings.Contains(err.Error(), "decode todo JSON") {
+	if err == nil || !strings.Contains(err.Error(), "decode JSON response") {
 		t.Fatalf("GetTodo() error = %v, want a JSON decoding error", err)
 	}
 }
