@@ -11,7 +11,7 @@ I’ve started putting the examples into separate folders to keep things easier 
 | `api_client/` | A standalone Go module that requests todos from JSONPlaceholder, decodes a JSON array, and uses context timeouts. |
 | `inter/` | A small interface example. |
 | `str/` | A simple `net/http` server with `/hello` and `/about` routes. |
-| `main/` | Earlier slice, map, method, interface, and error-handling examples. This currently imports a `lesson0` package that is not included, so it needs cleanup before it can run. |
+| `main/` | A standalone Go module with a local `lesson0` package for slices, maps, methods, interfaces, errors, and `defer`. |
 | `Learn/`, `Poin/`, `naeim/`, `new/`, `practice/` | Older Go practice snippets that I’m gradually organizing. |
 | `.github/workflows/` | GitHub Actions checks for the `api_client` module. |
 
@@ -30,6 +30,17 @@ Then open these URLs in your browser:
 
 Press `Ctrl+C` in the terminal to stop the server.
 
+## Run the `main` demo
+
+The `main/` folder is also a standalone Go module. From the repository root in PowerShell, run:
+
+```powershell
+cd .\main
+go test ./...
+go vet ./...
+go run .
+```
+
 ## Go HTTP and JSON practice
 
 The `api_client/` folder is a separate Go module. It requests a list of todos from the JSONPlaceholder test API and decodes the response into Go structs.
@@ -46,4 +57,4 @@ The tests use a local test server and do not need internet access. Running the s
 
 ## A note about the examples
 
-This repo is still a work in progress. The examples are for learning, and some may need extra files or setup before they run. I’ll keep adding to it and organizing things as I learn more.
+This repo is still a work in progress. The examples are for learning, and some may need extra files or setup before they run. `main/` and `api_client/` are separate Go modules, so run each module's commands from inside its folder. I’ll keep adding to the repo and organizing things as I learn more.
