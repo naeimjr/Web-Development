@@ -1,0 +1,50 @@
+name: Go API Client CI
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "api_client/**"
+      - ".github/workflows/go-api-client.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "api_client/**"
+      - ".github/workflows/go-api-client.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  api-client:
+    name: Format, vet, and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: api_client
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: api_client/go.mod
+
+      - name: Check formatting
+        run: |
+          files=$(gofmt -l .)
+          if [ -n "$files" ]; then
+            echo "These Go files need gofmt:"
+            echo "$files"
+            exit 1
+          fi
+
+      - name: Vet
+        run: go vet ./...
+
+      - name: Test with race detector
+        run: go test -race ./...
