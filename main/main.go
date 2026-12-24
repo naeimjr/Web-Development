@@ -3,11 +3,10 @@ package main
 import (
 	"fmt"
 
-	"example.com/zinetic/week1-lessons/lesson0"
+	"example.com/learning/week1-lessons/lesson0"
 )
 
 func main() {
-
 	events := []lesson0.Event{
 		{ID: "a", Result: "success"},
 		{ID: "b", Result: "failure"},
@@ -21,7 +20,6 @@ func main() {
 	fmt.Println("--- map")
 	counts := lesson0.CountByResult(events)
 	fmt.Println("counts:", counts)
-
 	fmt.Println(`counts["timeout"]:`,
 		counts["timeout"],
 		"really present?",
