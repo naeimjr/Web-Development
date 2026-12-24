@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/url"
+	"strconv"
 	"strings"
 )
 
@@ -51,27 +53,54 @@ func (c *Client) GetTodo(ctx context.Context, id int) (Todo, error) {
 		return Todo{}, fmt.Errorf("todo ID must be greater than zero: %d", id)
 	}
 
-	url := fmt.Sprintf("%s/todos/%d", c.baseURL, id)
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	var todo Todo
+	path := fmt.Sprintf("/todos/%d", id)
+	if err := c.getJSON(ctx, path, &todo); err != nil {
+		return Todo{}, err
+	}
+
+	return todo, nil
+}
+
+// GetTodosByUserID requests all todos for one user and decodes the JSON array.
+func (c *Client) GetTodosByUserID(ctx context.Context, userID int) ([]Todo, error) {
+	if userID < 1 {
+		return nil, fmt.Errorf("user ID must be greater than zero: %d", userID)
+	}
+
+	query := url.Values{}
+	query.Set("userId", strconv.Itoa(userID))
+	path := "/todos?" + query.Encode()
+
+	var todos []Todo
+	if err := c.getJSON(ctx, path, &todos); err != nil {
+		return nil, err
+	}
+
+	return todos, nil
+}
+
+// getJSON sends a GET request and decodes a successful JSON response into dst.
+func (c *Client) getJSON(ctx context.Context, path string, dst any) error {
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, c.baseURL+path, nil)
 	if err != nil {
-		return Todo{}, fmt.Errorf("create GET request: %w", err)
+		return fmt.Errorf("create GET request: %w", err)
 	}
 	request.Header.Set("Accept", "application/json")
 
 	response, err := c.httpClient.Do(request)
 	if err != nil {
-		return Todo{}, fmt.Errorf("send GET request: %w", err)
+		return fmt.Errorf("send GET request to %s: %w", path, err)
 	}
 	defer response.Body.Close()
 
 	if response.StatusCode < http.StatusOK || response.StatusCode >= http.StatusMultipleChoices {
-		return Todo{}, fmt.Errorf("GET %s returned unexpected status: %s", request.URL.Path, response.Status)
+		return fmt.Errorf("GET %s returned unexpected status: %s", path, response.Status)
 	}
 
-	var todo Todo
-	if err := json.NewDecoder(response.Body).Decode(&todo); err != nil {
-		return Todo{}, fmt.Errorf("decode todo JSON: %w", err)
+	if err := json.NewDecoder(response.Body).Decode(dst); err != nil {
+		return fmt.Errorf("decode JSON response from %s: %w", path, err)
 	}
 
-	return todo, nil
+	return nil
 }
