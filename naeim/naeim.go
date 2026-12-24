@@ -3,17 +3,20 @@ package main
 import "fmt"
 
 func main() {
-	arr := [5]int{1, 2, 3, 4, 5} // array: always exactly 3
-	fmt.Println(arr, len(arr))
+	// An array has a fixed length: this one always has five integers.
+	numbers := [5]int{1, 2, 3, 4, 5}
+	fmt.Println("array:", numbers)
+	fmt.Println("array length:", len(numbers))
 
-	var ids [1]string // slice: empty for now
-	fmt.Println(ids, len(ids))
+	// A slice can grow. This nil slice starts with length and capacity zero.
+	var ids []string
+	fmt.Println("empty slice:", ids, "length:", len(ids), "capacity:", cap(ids))
 
 	ids = append(ids, "x")
 	ids = append(ids, "y")
-	fmt.Println(ids, len(ids))
+	fmt.Println("slice after append:", ids, "length:", len(ids), "capacity:", cap(ids))
 
-	for i, id := range ids {
-		fmt.Println(i, id)
+	for index, id := range ids {
+		fmt.Printf("ids[%d] = %s\n", index, id)
 	}
 }
