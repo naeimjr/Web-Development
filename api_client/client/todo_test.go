@@ -1,0 +1,126 @@
+package client
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestGetTodoDecodesJSON(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet {
+			t.Errorf("method = %q, want %q", r.Method, http.MethodGet)
+		}
+		if r.URL.Path != "/todos/1" {
+			t.Errorf("path = %q, want %q", r.URL.Path, "/todos/1")
+		}
+		if got := r.Header.Get("Accept"); got != "application/json" {
+			t.Errorf("Accept header = %q, want application/json", got)
+		}
+
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprintln(w, `{"userId":7,"id":1,"title":"learn Go","completed":false}`)
+	}))
+	defer server.Close()
+
+	api, err := New(server.URL, server.Client())
+	if err != nil {
+		t.Fatalf("New() error = %v", err)
+	}
+
+	got, err := api.GetTodo(context.Background(), 1)
+	if err != nil {
+		t.Fatalf("GetTodo() error = %v", err)
+	}
+
+	if got.UserID != 7 || got.ID != 1 || got.Title != "learn Go" || got.Completed {
+		t.Errorf("GetTodo() = %+v, unexpected fields", got)
+	}
+}
+
+func TestGetTodoReportsHTTPStatusError(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Error(w, "not found", http.StatusNotFound)
+	}))
+	defer server.Close()
+
+	api, err := New(server.URL, server.Client())
+	if err != nil {
+		t.Fatalf("New() error = %v", err)
+	}
+
+	_, err = api.GetTodo(context.Background(), 1)
+	if err == nil || !strings.Contains(err.Error(), "404 Not Found") {
+		t.Fatalf("GetTodo() error = %v, want an HTTP 404 error", err)
+	}
+}
+
+func TestGetTodoReportsInvalidJSON(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprintln(w, "this is not JSON")
+	}))
+	defer server.Close()
+
+	api, err := New(server.URL, server.Client())
+	if err != nil {
+		t.Fatalf("New() error = %v", err)
+	}
+
+	_, err = api.GetTodo(context.Background(), 1)
+	if err == nil || !strings.Contains(err.Error(), "decode todo JSON") {
+		t.Fatalf("GetTodo() error = %v, want a JSON decoding error", err)
+	}
+}
+
+func TestGetTodoHonorsContextCancellation(t *testing.T) {
+	requestStarted := make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		close(requestStarted)
+		<-r.Context().Done()
+	}))
+	defer server.Close()
+
+	api, err := New(server.URL, server.Client())
+	if err != nil {
+		t.Fatalf("New() error = %v", err)
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	result := make(chan error, 1)
+	go func() {
+		_, err := api.GetTodo(ctx, 1)
+		result <- err
+	}()
+
+	select {
+	case <-requestStarted:
+	case <-time.After(2 * time.Second):
+		t.Fatal("server did not receive the request")
+	}
+
+	cancel()
+
+	select {
+	case err := <-result:
+		if !errors.Is(err, context.Canceled) {
+			t.Fatalf("GetTodo() error = %v, want context.Canceled", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("request did not stop after context cancellation")
+	}
+}
+
+func TestNewRejectsEmptyBaseURL(t *testing.T) {
+	_, err := New("   ", nil)
+	if err == nil {
+		t.Fatal("New() error = nil, want an error for an empty base URL")
+	}
+}
