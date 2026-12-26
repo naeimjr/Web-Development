@@ -26,3 +26,6 @@ A positive `-limit` is sent to JSONPlaceholder as the `_limit` query parameter.
 - `client/todo.go` defines `Todo`, the reusable HTTP client, and the `GetTodo`, `GetTodosByUserID`, and filtered `GetTodos` methods.
 - `main_test.go` and `client/todo_test.go` test the CLI and client using local HTTP test servers.
 
+## Pagination
+The `-offset` option skips that many todos. A positive value is sent to JSONPlaceholder as `_start`; combine it with `-limit` to fetch a page of results.
+Example: `go run . -user-id 7 -limit 3 -offset 3`
