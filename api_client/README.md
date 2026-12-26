@@ -29,3 +29,6 @@ A positive `-limit` is sent to JSONPlaceholder as the `_limit` query parameter.
 ## Pagination
 The `-offset` option skips that many todos. A positive value is sent to JSONPlaceholder as `_start`; combine it with `-limit` to fetch a page of results.
 Example: `go run . -user-id 7 -limit 3 -offset 3`
+## Title filtering
+`-title-contains TEXT` keeps todos whose titles contain the given text, ignoring letter case. The filter runs locally after the API returns the current page. Because `-limit` and `-offset` are applied by the API first, filtering may leave fewer than the requested `-limit` results.
+Example: `go run . -user-id 7 -title-contains "AUT" -format json`
