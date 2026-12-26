@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/csv"
 	"encoding/json"
 	"errors"
 	"example.com/learning/go-api-client/client"
@@ -11,6 +12,7 @@ import (
 	"net/http"
 	"os"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -30,7 +32,7 @@ func run(args []string, stdout, stderr io.Writer) error {
 	flags.SetOutput(stderr)
 	userID := flags.Int("user-id", 1, "user ID whose todos to fetch")
 	completedValue := flags.String("completed", "all", "filter todos: all, true, or false")
-	outputFormat := flags.String("format", "text", "output format: text or json")
+	outputFormat := flags.String("format", "text", "output format: text, json, or csv")
 	sortBy := flags.String("sort-by", "none", "sort todos: none, id, or title")
 	titleContains := flags.String("title-contains", "", "case-insensitive substring to match in todo titles")
 	sortOrder := flags.String("order", "asc", "sort order: asc or desc")
@@ -56,8 +58,8 @@ func run(args []string, stdout, stderr io.Writer) error {
 	if *offset < 0 {
 		return fmt.Errorf("offset cannot be negative: %d", *offset)
 	}
-	if *outputFormat != "text" && *outputFormat != "json" {
-		return fmt.Errorf("format must be text or json")
+	if *outputFormat != "text" && *outputFormat != "json" && *outputFormat != "csv" {
+		return fmt.Errorf("format must be text, json, or csv")
 	}
 	if *sortBy != "none" && *sortBy != "id" && *sortBy != "title" {
 		return fmt.Errorf("sort-by must be none, id, or title")
@@ -119,6 +121,12 @@ func run(args []string, stdout, stderr io.Writer) error {
 			return left < right
 		})
 	}
+	if *outputFormat == "csv" {
+		if err := writeTodosCSV(stdout, todos); err != nil {
+			return err
+		}
+		return nil
+	}
 	if *outputFormat == "json" {
 		encoder := json.NewEncoder(stdout)
 		encoder.SetIndent("", "  ")
@@ -156,4 +164,27 @@ func parseCompletedFilter(value string) (*bool, error) {
 	default:
 		return nil, fmt.Errorf("completed must be all, true, or false")
 	}
+}
+
+func writeTodosCSV(stdout io.Writer, todos []client.Todo) error {
+	writer := csv.NewWriter(stdout)
+	if err := writer.Write([]string{"id", "userId", "title", "completed"}); err != nil {
+		return fmt.Errorf("write CSV header: %w", err)
+	}
+	for _, todo := range todos {
+		record := []string{
+			strconv.Itoa(todo.ID),
+			strconv.Itoa(todo.UserID),
+			todo.Title,
+			strconv.FormatBool(todo.Completed),
+		}
+		if err := writer.Write(record); err != nil {
+			return fmt.Errorf("write CSV todo: %w", err)
+		}
+	}
+	writer.Flush()
+	if err := writer.Error(); err != nil {
+		return fmt.Errorf("write CSV output: %w", err)
+	}
+	return nil
 }

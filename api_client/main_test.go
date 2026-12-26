@@ -168,7 +168,7 @@ func TestRunRejectsInvalidOutputFormat(t *testing.T) {
 	if err == nil {
 		t.Fatal("run() error = nil, want invalid format error")
 	}
-	if got := err.Error(); got != "format must be text or json" {
+	if got := err.Error(); got != "format must be text, json, or csv" {
 		t.Errorf("error = %q, want invalid format message", got)
 	}
 }
@@ -374,5 +374,26 @@ func TestRunFiltersTitlesCaseInsensitively(t *testing.T) {
 	}
 	if got[0].ID != 1 || got[1].ID != 3 {
 		t.Errorf("matching todo IDs = [%d, %d], want [1, 3]", got[0].ID, got[1].ID)
+	}
+}
+
+func TestRunOutputsCSV(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprintln(w, `[{"userId":7,"id":21,"title":"write, CSV output","completed":true}]`)
+	}))
+	defer server.Close()
+	var stdout, stderr bytes.Buffer
+	err := run(
+		[]string{"-user-id", "7", "-format", "csv", "-base-url", server.URL},
+		&stdout,
+		&stderr,
+	)
+	if err != nil {
+		t.Fatalf("run() error = %v; stderr = %s", err, stderr.String())
+	}
+	const want = "id,userId,title,completed\n21,7,\"write, CSV output\",true\n"
+	if got := stdout.String(); got != want {
+		t.Errorf("CSV output = %q, want %q", got, want)
 	}
 }
