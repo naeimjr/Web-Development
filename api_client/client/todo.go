@@ -99,6 +99,7 @@ func (c *Client) getJSON(ctx context.Context, path string, dst any) error {
 		return fmt.Errorf("create GET request: %w", err)
 	}
 	request.Header.Set("Accept", "application/json")
+	request.Header.Set("User-Agent", "go-api-client-practice/1.0")
 
 	response, err := c.httpClient.Do(request)
 	if err != nil {

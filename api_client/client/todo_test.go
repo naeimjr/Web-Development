@@ -340,3 +340,19 @@ func TestNewRejectsInvalidBaseURL(t *testing.T) {
 		})
 	}
 }
+func TestGetTodoSendsUserAgent(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if got := r.Header.Get("User-Agent"); got != "go-api-client-practice/1.0" {
+			t.Errorf("User-Agent = %q, want go-api-client-practice/1.0", got)
+		}
+		fmt.Fprintln(w, `{"userId":7,"id":1,"title":"check user agent","completed":false}`)
+	}))
+	defer server.Close()
+	api, err := New(server.URL, server.Client())
+	if err != nil {
+		t.Fatalf("New() error = %v", err)
+	}
+	if _, err := api.GetTodo(context.Background(), 1); err != nil {
+		t.Fatalf("GetTodo() error = %v", err)
+	}
+}
