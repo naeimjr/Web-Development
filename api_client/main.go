@@ -10,6 +10,8 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"sort"
+	"strings"
 	"time"
 )
 
@@ -29,6 +31,7 @@ func run(args []string, stdout, stderr io.Writer) error {
 	userID := flags.Int("user-id", 1, "user ID whose todos to fetch")
 	completedValue := flags.String("completed", "all", "filter todos: all, true, or false")
 	outputFormat := flags.String("format", "text", "output format: text or json")
+	sortBy := flags.String("sort-by", "none", "sort todos: none, id, or title")
 	limit := flags.Int("limit", 0, "maximum todos to fetch (0 means no limit)")
 	timeout := flags.Duration("timeout", 5*time.Second, "request timeout")
 	baseURL := flags.String("base-url", apiBaseURL, "JSON API base URL")
@@ -49,6 +52,9 @@ func run(args []string, stdout, stderr io.Writer) error {
 	}
 	if *outputFormat != "text" && *outputFormat != "json" {
 		return fmt.Errorf("format must be text or json")
+	}
+	if *sortBy != "none" && *sortBy != "id" && *sortBy != "title" {
+		return fmt.Errorf("sort-by must be none, id, or title")
 	}
 	completed, err := parseCompletedFilter(*completedValue)
 	if err != nil {
@@ -74,6 +80,16 @@ func run(args []string, stdout, stderr io.Writer) error {
 		default:
 			return fmt.Errorf("get todos: %w", err)
 		}
+	}
+	switch *sortBy {
+	case "id":
+		sort.SliceStable(todos, func(i, j int) bool {
+			return todos[i].ID < todos[j].ID
+		})
+	case "title":
+		sort.SliceStable(todos, func(i, j int) bool {
+			return strings.ToLower(todos[i].Title) < strings.ToLower(todos[j].Title)
+		})
 	}
 	if *outputFormat == "json" {
 		encoder := json.NewEncoder(stdout)

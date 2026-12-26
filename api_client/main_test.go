@@ -203,3 +203,56 @@ func TestRunRejectsNegativeLimit(t *testing.T) {
 		t.Errorf("error = %q, want negative-limit message", got)
 	}
 }
+func TestRunSortsTodos(t *testing.T) {
+	tests := []struct {
+		name    string
+		sortBy  string
+		wantIDs []int
+	}{
+		{name: "default keeps API order", sortBy: "", wantIDs: []int{1, 2}},
+		{name: "ID ascending", sortBy: "id", wantIDs: []int{1, 2}},
+		{name: "title case-insensitive ascending", sortBy: "title", wantIDs: []int{2, 1}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				fmt.Fprintln(w, `[{"userId":1,"id":1,"title":"zeta","completed":false},{"userId":1,"id":2,"title":"Alpha","completed":true}]`)
+			}))
+			defer server.Close()
+			args := []string{"-format", "json", "-base-url", server.URL}
+			if test.sortBy != "" {
+				args = append(args, "-sort-by", test.sortBy)
+			}
+			var stdout, stderr bytes.Buffer
+			err := run(args, &stdout, &stderr)
+			if err != nil {
+				t.Fatalf("run() error = %v; stderr = %s", err, stderr.String())
+			}
+			var got []struct {
+				ID int `json:"id"`
+			}
+			if err := json.Unmarshal(stdout.Bytes(), &got); err != nil {
+				t.Fatalf("stdout is not valid JSON: %v; output = %q", err, stdout.String())
+			}
+			if len(got) != len(test.wantIDs) {
+				t.Fatalf("got %d todos, want %d", len(got), len(test.wantIDs))
+			}
+			for i, wantID := range test.wantIDs {
+				if got[i].ID != wantID {
+					t.Errorf("todo %d ID = %d, want %d", i, got[i].ID, wantID)
+				}
+			}
+		})
+	}
+}
+func TestRunRejectsInvalidSortBy(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	err := run([]string{"-sort-by", "date"}, &stdout, &stderr)
+	if err == nil {
+		t.Fatal("run() error = nil, want invalid sort option error")
+	}
+	if got := err.Error(); got != "sort-by must be none, id, or title" {
+		t.Errorf("error = %q, want invalid sort option message", got)
+	}
+}
