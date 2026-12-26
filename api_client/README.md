@@ -11,6 +11,8 @@ The tests use a local `httptest` server and do not call the public internet. Run
 | `-completed` | `all` | Choose `all`, `true`, or `false`. |
 | `-limit` | `0` | Maximum number of results. `0` means no limit. |
 | `-format` | `text` | Choose `text` or `json` output. |
+| `-sort-by` | `none` | Sort by `none`, `id`, or `title`. |
+| `-order` | `asc` | Choose `asc` or `desc` when sorting. |
 | `-timeout` | `5s` | Maximum time allowed for the request. |
 | `-base-url` | `https://jsonplaceholder.typicode.com` | Base URL of the JSON API. |
 A positive `-limit` is sent to JSONPlaceholder as the `_limit` query parameter.
@@ -18,7 +20,9 @@ A positive `-limit` is sent to JSONPlaceholder as the `_limit` query parameter.
 - Fetch all todos for the default user in text format: `go run .`
 - Fetch up to three incomplete todos for user 7: `go run . -user-id 7 -completed false -limit 3`
 - Print completed todos for user 7 as a JSON array: `go run . -user-id 7 -completed true -format json`
+- Sort incomplete todos by title in descending order: `go run . -user-id 7 -completed false -limit 3 -sort-by title -order desc`
 ## Project structure
 - `main.go` parses CLI options, applies the request timeout, and prints text or JSON output.
 - `client/todo.go` defines `Todo`, the reusable HTTP client, and the `GetTodo`, `GetTodosByUserID`, and filtered `GetTodos` methods.
 - `main_test.go` and `client/todo_test.go` test the CLI and client using local HTTP test servers.
+
