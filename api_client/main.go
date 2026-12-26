@@ -3,14 +3,13 @@ package main
 import (
 	"context"
 	"errors"
+	"example.com/learning/go-api-client/client"
 	"flag"
 	"fmt"
 	"io"
 	"net/http"
 	"os"
 	"time"
-
-	"example.com/learning/go-api-client/client"
 )
 
 const apiBaseURL = "https://jsonplaceholder.typicode.com"
@@ -20,19 +19,16 @@ func main() {
 	if err == nil || errors.Is(err, flag.ErrHelp) {
 		return
 	}
-
 	fmt.Fprintf(os.Stderr, "api client: %v\n", err)
 	os.Exit(1)
 }
-
 func run(args []string, stdout, stderr io.Writer) error {
 	flags := flag.NewFlagSet("api_client", flag.ContinueOnError)
 	flags.SetOutput(stderr)
-
 	userID := flags.Int("user-id", 1, "user ID whose todos to fetch")
+	completedValue := flags.String("completed", "all", "filter todos: all, true, or false")
 	timeout := flags.Duration("timeout", 5*time.Second, "request timeout")
 	baseURL := flags.String("base-url", apiBaseURL, "JSON API base URL")
-
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
@@ -45,16 +41,20 @@ func run(args []string, stdout, stderr io.Writer) error {
 	if *timeout <= 0 {
 		return fmt.Errorf("timeout must be greater than zero")
 	}
-
+	completed, err := parseCompletedFilter(*completedValue)
+	if err != nil {
+		return err
+	}
 	api, err := client.New(*baseURL, &http.Client{Timeout: 8 * time.Second})
 	if err != nil {
 		return fmt.Errorf("create API client: %w", err)
 	}
-
 	ctx, cancel := context.WithTimeout(context.Background(), *timeout)
 	defer cancel()
-
-	todos, err := api.GetTodosByUserID(ctx, *userID)
+	todos, err := api.GetTodos(ctx, client.TodoFilter{
+		UserID:    *userID,
+		Completed: completed,
+	})
 	if err != nil {
 		switch {
 		case errors.Is(err, context.DeadlineExceeded):
@@ -65,7 +65,6 @@ func run(args []string, stdout, stderr io.Writer) error {
 			return fmt.Errorf("get todos: %w", err)
 		}
 	}
-
 	if _, err := fmt.Fprintf(stdout, "Found %d todos for user %d\n", len(todos), *userID); err != nil {
 		return fmt.Errorf("write output: %w", err)
 	}
@@ -80,6 +79,19 @@ func run(args []string, stdout, stderr io.Writer) error {
 			return fmt.Errorf("write output: %w", err)
 		}
 	}
-
 	return nil
+}
+func parseCompletedFilter(value string) (*bool, error) {
+	switch value {
+	case "all":
+		return nil, nil
+	case "true":
+		completed := true
+		return &completed, nil
+	case "false":
+		completed := false
+		return &completed, nil
+	default:
+		return nil, fmt.Errorf("completed must be all, true, or false")
+	}
 }

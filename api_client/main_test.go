@@ -64,3 +64,60 @@ func TestRunRejectsNonPositiveTimeout(t *testing.T) {
 		t.Errorf("error = %q, want invalid timeout message", got)
 	}
 }
+func TestParseCompletedFilter(t *testing.T) {
+	trueValue := true
+	falseValue := false
+	tests := []struct {
+		name    string
+		value   string
+		want    *bool
+		wantErr bool
+	}{
+		{name: "all", value: "all", want: nil},
+		{name: "true", value: "true", want: &trueValue},
+		{name: "false", value: "false", want: &falseValue},
+		{name: "invalid", value: "sometimes", wantErr: true},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			got, err := parseCompletedFilter(test.value)
+			if test.wantErr {
+				if err == nil {
+					t.Fatal("expected an error for invalid filter")
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("parseCompletedFilter() error = %v", err)
+			}
+			if test.want == nil {
+				if got != nil {
+					t.Fatalf("got %v, want no filter", *got)
+				}
+			} else if got == nil || *got != *test.want {
+				t.Fatalf("got %v, want %v", got, *test.want)
+			}
+		})
+	}
+}
+func TestRunSendsCompletionFilter(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if got := r.URL.Query().Get("userId"); got != "7" {
+			t.Errorf("userId = %q, want 7", got)
+		}
+		if got := r.URL.Query().Get("completed"); got != "false" {
+			t.Errorf("completed = %q, want false", got)
+		}
+		fmt.Fprintln(w, `[]`)
+	}))
+	defer server.Close()
+	var stdout, stderr bytes.Buffer
+	err := run(
+		[]string{"-user-id", "7", "-completed", "false", "-base-url", server.URL},
+		&stdout,
+		&stderr,
+	)
+	if err != nil {
+		t.Fatalf("run() error = %v; stderr = %s", err, stderr.String())
+	}
+}
