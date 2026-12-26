@@ -12,7 +12,7 @@ The tests use a local `httptest` server and do not call the public internet. Run
 | `-limit` | `0` | Maximum number of results. `0` means no limit. |
 | `-offset` | `0` | Number of todos to skip; `0` starts at the beginning. |
 | `-title-contains` | empty | Keep titles containing this text, ignoring case. |
-| `-format` | `text` | Choose `text`, `json`, or `csv`. |
+| `-format` | `text` | Choose `text`, `json`, `csv`, or `summary`. |
 | `-sort-by` | `none` | Sort by `none`, `id`, or `title`. |
 | `-order` | `asc` | Choose `asc` or `desc` when sorting. |
 | `-timeout` | `5s` | Maximum time allowed for the request. |
@@ -31,3 +31,9 @@ CSV output starts with the columns `id`, `userId`, `title`, and `completed`. Tit
 - `main.go` parses CLI options, applies filtering and sorting, and prints text, JSON, or CSV output.
 - `client/todo.go` defines `Todo`, the reusable HTTP client, and the `GetTodo`, `GetTodosByUserID`, and filtered `GetTodos` methods.
 - `main_test.go` and `client/todo_test.go` test the CLI and client using local HTTP test servers.
+
+## Summary output
+
+`-format summary` reports total, completed, and pending counts for the current results after filtering and pagination.
+
+Example: `go run . -user-id 7 -limit 3 -format summary`
