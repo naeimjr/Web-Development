@@ -34,6 +34,7 @@ func run(args []string, stdout, stderr io.Writer) error {
 	sortBy := flags.String("sort-by", "none", "sort todos: none, id, or title")
 	sortOrder := flags.String("order", "asc", "sort order: asc or desc")
 	limit := flags.Int("limit", 0, "maximum todos to fetch (0 means no limit)")
+	offset := flags.Int("offset", 0, "number of todos to skip (0 starts at the beginning)")
 	timeout := flags.Duration("timeout", 5*time.Second, "request timeout")
 	baseURL := flags.String("base-url", apiBaseURL, "JSON API base URL")
 	if err := flags.Parse(args); err != nil {
@@ -50,6 +51,9 @@ func run(args []string, stdout, stderr io.Writer) error {
 	}
 	if *limit < 0 {
 		return fmt.Errorf("limit cannot be negative: %d", *limit)
+	}
+	if *offset < 0 {
+		return fmt.Errorf("offset cannot be negative: %d", *offset)
 	}
 	if *outputFormat != "text" && *outputFormat != "json" {
 		return fmt.Errorf("format must be text or json")
@@ -74,6 +78,7 @@ func run(args []string, stdout, stderr io.Writer) error {
 		UserID:    *userID,
 		Completed: completed,
 		Limit:     *limit,
+		Offset:    *offset,
 	})
 	if err != nil {
 		switch {

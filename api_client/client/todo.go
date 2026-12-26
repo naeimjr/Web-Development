@@ -106,11 +106,12 @@ func (c *Client) getJSON(ctx context.Context, path string, dst any) error {
 }
 
 // TodoFilter selects which todos GetTodos returns.
-// UserID 0, Completed nil, and Limit 0 mean no filter for that field.
+// UserID 0, Completed nil, and Limit 0 add no filter; Offset 0 starts at the first todo.
 type TodoFilter struct {
 	UserID    int
 	Completed *bool
 	Limit     int
+	Offset    int
 }
 
 // GetTodos returns todos matching the supplied filters.
@@ -121,6 +122,9 @@ func (c *Client) GetTodos(ctx context.Context, filter TodoFilter) ([]Todo, error
 	if filter.Limit < 0 {
 		return nil, fmt.Errorf("limit cannot be negative: %d", filter.Limit)
 	}
+	if filter.Offset < 0 {
+		return nil, fmt.Errorf("offset cannot be negative: %d", filter.Offset)
+	}
 	query := url.Values{}
 	if filter.UserID > 0 {
 		query.Set("userId", strconv.Itoa(filter.UserID))
@@ -130,6 +134,9 @@ func (c *Client) GetTodos(ctx context.Context, filter TodoFilter) ([]Todo, error
 	}
 	if filter.Limit > 0 {
 		query.Set("_limit", strconv.Itoa(filter.Limit))
+	}
+	if filter.Offset > 0 {
+		query.Set("_start", strconv.Itoa(filter.Offset))
 	}
 	path := "/todos"
 	if encoded := query.Encode(); encoded != "" {

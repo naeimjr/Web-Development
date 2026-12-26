@@ -310,3 +310,40 @@ func TestRunRejectsInvalidSortOrder(t *testing.T) {
 		t.Errorf("error = %q, want invalid order message", got)
 	}
 }
+func TestRunSendsOffset(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if got := r.URL.Query().Get("userId"); got != "7" {
+			t.Errorf("userId = %q, want 7", got)
+		}
+		if got := r.URL.Query().Get("completed"); got != "false" {
+			t.Errorf("completed = %q, want false", got)
+		}
+		if got := r.URL.Query().Get("_limit"); got != "3" {
+			t.Errorf("_limit = %q, want 3", got)
+		}
+		if got := r.URL.Query().Get("_start"); got != "4" {
+			t.Errorf("_start = %q, want 4", got)
+		}
+		fmt.Fprintln(w, `[]`)
+	}))
+	defer server.Close()
+	var stdout, stderr bytes.Buffer
+	err := run(
+		[]string{"-user-id", "7", "-completed", "false", "-limit", "3", "-offset", "4", "-base-url", server.URL},
+		&stdout,
+		&stderr,
+	)
+	if err != nil {
+		t.Fatalf("run() error = %v; stderr = %s", err, stderr.String())
+	}
+}
+func TestRunRejectsNegativeOffset(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	err := run([]string{"-offset", "-1"}, &stdout, &stderr)
+	if err == nil {
+		t.Fatal("run() error = nil, want negative-offset error")
+	}
+	if got := err.Error(); got != "offset cannot be negative: -1" {
+		t.Errorf("error = %q, want negative-offset message", got)
+	}
+}
