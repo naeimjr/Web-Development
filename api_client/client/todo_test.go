@@ -179,3 +179,62 @@ func TestNewRejectsEmptyBaseURL(t *testing.T) {
 		t.Fatal("New() error = nil, want an error for an empty base URL")
 	}
 }
+func TestGetTodosAppliesOptionalFilters(t *testing.T) {
+	tests := []struct {
+		name      string
+		completed bool
+		want      string
+	}{
+		{name: "completed true", completed: true, want: "true"},
+		{name: "completed false", completed: false, want: "false"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if got := r.URL.Query().Get("userId"); got != "7" {
+					t.Errorf("userId = %q, want 7", got)
+				}
+				if got := r.URL.Query().Get("completed"); got != test.want {
+					t.Errorf("completed = %q, want %q", got, test.want)
+				}
+				fmt.Fprintln(w, `[]`)
+			}))
+			defer server.Close()
+			api, err := New(server.URL, server.Client())
+			if err != nil {
+				t.Fatalf("New() error = %v", err)
+			}
+			completed := test.completed
+			todos, err := api.GetTodos(context.Background(), TodoFilter{
+				UserID:    7,
+				Completed: &completed,
+			})
+			if err != nil {
+				t.Fatalf("GetTodos() error = %v", err)
+			}
+			if len(todos) != 0 {
+				t.Errorf("GetTodos() returned %d todos, want 0", len(todos))
+			}
+		})
+	}
+}
+func TestGetTodosWithoutFiltersFetchesAll(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if got := r.URL.RawQuery; got != "" {
+			t.Errorf("query = %q, want no query", got)
+		}
+		fmt.Fprintln(w, `[]`)
+	}))
+	defer server.Close()
+	api, err := New(server.URL, server.Client())
+	if err != nil {
+		t.Fatalf("New() error = %v", err)
+	}
+	todos, err := api.GetTodos(context.Background(), TodoFilter{})
+	if err != nil {
+		t.Fatalf("GetTodos() error = %v", err)
+	}
+	if len(todos) != 0 {
+		t.Errorf("GetTodos() returned %d todos, want 0", len(todos))
+	}
+}
