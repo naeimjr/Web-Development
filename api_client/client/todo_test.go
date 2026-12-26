@@ -319,3 +319,24 @@ func TestGetTodosRejectsNegativeOffset(t *testing.T) {
 		t.Fatalf("GetTodos() error = %v, want a negative-offset validation error", err)
 	}
 }
+func TestNewRejectsInvalidBaseURL(t *testing.T) {
+	tests := []struct {
+		name    string
+		baseURL string
+		wantErr string
+	}{
+		{name: "missing scheme", baseURL: "example.com", wantErr: "base URL scheme must be http or https"},
+		{name: "missing host", baseURL: "https:///todos", wantErr: "base URL must include a host"},
+		{name: "unsupported scheme", baseURL: "ftp://example.com", wantErr: "base URL scheme must be http or https"},
+		{name: "query string", baseURL: "https://example.com?user=1", wantErr: "base URL cannot include a query or fragment"},
+		{name: "fragment", baseURL: "https://example.com/#top", wantErr: "base URL cannot include a query or fragment"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			_, err := New(test.baseURL, nil)
+			if err == nil || !strings.Contains(err.Error(), test.wantErr) {
+				t.Fatalf("New() error = %v, want error containing %q", err, test.wantErr)
+			}
+		})
+	}
+}

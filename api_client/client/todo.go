@@ -36,11 +36,23 @@ func New(baseURL string, httpClient HTTPDoer) (*Client, error) {
 	if baseURL == "" {
 		return nil, fmt.Errorf("base URL cannot be empty")
 	}
-
+	parsedURL, err := url.Parse(baseURL)
+	if err != nil {
+		return nil, fmt.Errorf("parse base URL: %w", err)
+	}
+	if !strings.EqualFold(parsedURL.Scheme, "http") &&
+		!strings.EqualFold(parsedURL.Scheme, "https") {
+		return nil, fmt.Errorf("base URL scheme must be http or https")
+	}
+	if parsedURL.Host == "" {
+		return nil, fmt.Errorf("base URL must include a host")
+	}
+	if parsedURL.RawQuery != "" || parsedURL.ForceQuery || parsedURL.Fragment != "" {
+		return nil, fmt.Errorf("base URL cannot include a query or fragment")
+	}
 	if httpClient == nil {
 		httpClient = http.DefaultClient
 	}
-
 	return &Client{
 		baseURL:    baseURL,
 		httpClient: httpClient,
