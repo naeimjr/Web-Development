@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"example.com/learning/go-api-client/client"
 	"flag"
@@ -27,6 +28,7 @@ func run(args []string, stdout, stderr io.Writer) error {
 	flags.SetOutput(stderr)
 	userID := flags.Int("user-id", 1, "user ID whose todos to fetch")
 	completedValue := flags.String("completed", "all", "filter todos: all, true, or false")
+	outputFormat := flags.String("format", "text", "output format: text or json")
 	timeout := flags.Duration("timeout", 5*time.Second, "request timeout")
 	baseURL := flags.String("base-url", apiBaseURL, "JSON API base URL")
 	if err := flags.Parse(args); err != nil {
@@ -40,6 +42,9 @@ func run(args []string, stdout, stderr io.Writer) error {
 	}
 	if *timeout <= 0 {
 		return fmt.Errorf("timeout must be greater than zero")
+	}
+	if *outputFormat != "text" && *outputFormat != "json" {
+		return fmt.Errorf("format must be text or json")
 	}
 	completed, err := parseCompletedFilter(*completedValue)
 	if err != nil {
@@ -64,6 +69,14 @@ func run(args []string, stdout, stderr io.Writer) error {
 		default:
 			return fmt.Errorf("get todos: %w", err)
 		}
+	}
+	if *outputFormat == "json" {
+		encoder := json.NewEncoder(stdout)
+		encoder.SetIndent("", "  ")
+		if err := encoder.Encode(todos); err != nil {
+			return fmt.Errorf("write JSON output: %w", err)
+		}
+		return nil
 	}
 	if _, err := fmt.Fprintf(stdout, "Found %d todos for user %d\n", len(todos), *userID); err != nil {
 		return fmt.Errorf("write output: %w", err)

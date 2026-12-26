@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -119,5 +120,55 @@ func TestRunSendsCompletionFilter(t *testing.T) {
 	)
 	if err != nil {
 		t.Fatalf("run() error = %v; stderr = %s", err, stderr.String())
+	}
+}
+
+func TestRunOutputsJSON(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if got := r.URL.Query().Get("userId"); got != "7" {
+			t.Errorf("userId = %q, want 7", got)
+		}
+		if got := r.URL.Query().Get("completed"); got != "false" {
+			t.Errorf("completed = %q, want false", got)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprintln(w, `[{"userId":7,"id":21,"title":"JSON output example","completed":false}]`)
+	}))
+	defer server.Close()
+	var stdout, stderr bytes.Buffer
+	err := run(
+		[]string{"-user-id", "7", "-completed", "false", "-format", "json", "-base-url", server.URL},
+		&stdout,
+		&stderr,
+	)
+	if err != nil {
+		t.Fatalf("run() error = %v; stderr = %s", err, stderr.String())
+	}
+	type outputTodo struct {
+		UserID    int    `json:"userId"`
+		ID        int    `json:"id"`
+		Title     string `json:"title"`
+		Completed bool   `json:"completed"`
+	}
+	var got []outputTodo
+	if err := json.Unmarshal(stdout.Bytes(), &got); err != nil {
+		t.Fatalf("stdout is not valid JSON: %v; output = %q", err, stdout.String())
+	}
+	if len(got) != 1 {
+		t.Fatalf("got %d todos, want 1", len(got))
+	}
+	want := outputTodo{UserID: 7, ID: 21, Title: "JSON output example", Completed: false}
+	if got[0] != want {
+		t.Errorf("JSON todo = %+v, want %+v", got[0], want)
+	}
+}
+func TestRunRejectsInvalidOutputFormat(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	err := run([]string{"-format", "xml"}, &stdout, &stderr)
+	if err == nil {
+		t.Fatal("run() error = nil, want invalid format error")
+	}
+	if got := err.Error(); got != "format must be text or json" {
+		t.Errorf("error = %q, want invalid format message", got)
 	}
 }
