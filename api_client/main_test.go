@@ -172,3 +172,34 @@ func TestRunRejectsInvalidOutputFormat(t *testing.T) {
 		t.Errorf("error = %q, want invalid format message", got)
 	}
 }
+func TestRunSendsLimit(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if got := r.URL.Query().Get("userId"); got != "7" {
+			t.Errorf("userId = %q, want 7", got)
+		}
+		if got := r.URL.Query().Get("_limit"); got != "2" {
+			t.Errorf("_limit = %q, want 2", got)
+		}
+		fmt.Fprintln(w, `[]`)
+	}))
+	defer server.Close()
+	var stdout, stderr bytes.Buffer
+	err := run(
+		[]string{"-user-id", "7", "-limit", "2", "-base-url", server.URL},
+		&stdout,
+		&stderr,
+	)
+	if err != nil {
+		t.Fatalf("run() error = %v; stderr = %s", err, stderr.String())
+	}
+}
+func TestRunRejectsNegativeLimit(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	err := run([]string{"-limit", "-1"}, &stdout, &stderr)
+	if err == nil {
+		t.Fatal("run() error = nil, want negative-limit error")
+	}
+	if got := err.Error(); got != "limit cannot be negative: -1" {
+		t.Errorf("error = %q, want negative-limit message", got)
+	}
+}

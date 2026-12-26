@@ -29,6 +29,7 @@ func run(args []string, stdout, stderr io.Writer) error {
 	userID := flags.Int("user-id", 1, "user ID whose todos to fetch")
 	completedValue := flags.String("completed", "all", "filter todos: all, true, or false")
 	outputFormat := flags.String("format", "text", "output format: text or json")
+	limit := flags.Int("limit", 0, "maximum todos to fetch (0 means no limit)")
 	timeout := flags.Duration("timeout", 5*time.Second, "request timeout")
 	baseURL := flags.String("base-url", apiBaseURL, "JSON API base URL")
 	if err := flags.Parse(args); err != nil {
@@ -42,6 +43,9 @@ func run(args []string, stdout, stderr io.Writer) error {
 	}
 	if *timeout <= 0 {
 		return fmt.Errorf("timeout must be greater than zero")
+	}
+	if *limit < 0 {
+		return fmt.Errorf("limit cannot be negative: %d", *limit)
 	}
 	if *outputFormat != "text" && *outputFormat != "json" {
 		return fmt.Errorf("format must be text or json")
@@ -59,6 +63,7 @@ func run(args []string, stdout, stderr io.Writer) error {
 	todos, err := api.GetTodos(ctx, client.TodoFilter{
 		UserID:    *userID,
 		Completed: completed,
+		Limit:     *limit,
 	})
 	if err != nil {
 		switch {

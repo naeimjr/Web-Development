@@ -238,3 +238,44 @@ func TestGetTodosWithoutFiltersFetchesAll(t *testing.T) {
 		t.Errorf("GetTodos() returned %d todos, want 0", len(todos))
 	}
 }
+func TestGetTodosSendsLimit(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if got := r.URL.Query().Get("userId"); got != "7" {
+			t.Errorf("userId = %q, want 7", got)
+		}
+		if got := r.URL.Query().Get("completed"); got != "false" {
+			t.Errorf("completed = %q, want false", got)
+		}
+		if got := r.URL.Query().Get("_limit"); got != "3" {
+			t.Errorf("_limit = %q, want 3", got)
+		}
+		fmt.Fprintln(w, `[]`)
+	}))
+	defer server.Close()
+	api, err := New(server.URL, server.Client())
+	if err != nil {
+		t.Fatalf("New() error = %v", err)
+	}
+	completed := false
+	todos, err := api.GetTodos(context.Background(), TodoFilter{
+		UserID:    7,
+		Completed: &completed,
+		Limit:     3,
+	})
+	if err != nil {
+		t.Fatalf("GetTodos() error = %v", err)
+	}
+	if len(todos) != 0 {
+		t.Errorf("GetTodos() returned %d todos, want 0", len(todos))
+	}
+}
+func TestGetTodosRejectsNegativeLimit(t *testing.T) {
+	api, err := New("http://unused.example", nil)
+	if err != nil {
+		t.Fatalf("New() error = %v", err)
+	}
+	_, err = api.GetTodos(context.Background(), TodoFilter{Limit: -1})
+	if err == nil || !strings.Contains(err.Error(), "limit cannot be negative") {
+		t.Fatalf("GetTodos() error = %v, want a negative-limit validation error", err)
+	}
+}
