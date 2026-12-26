@@ -168,7 +168,7 @@ func TestRunRejectsInvalidOutputFormat(t *testing.T) {
 	if err == nil {
 		t.Fatal("run() error = nil, want invalid format error")
 	}
-	if got := err.Error(); got != "format must be text, json, or csv" {
+	if got := err.Error(); got != "format must be text, json, csv, or summary" {
 		t.Errorf("error = %q, want invalid format message", got)
 	}
 }
@@ -395,5 +395,26 @@ func TestRunOutputsCSV(t *testing.T) {
 	const want = "id,userId,title,completed\n21,7,\"write, CSV output\",true\n"
 	if got := stdout.String(); got != want {
 		t.Errorf("CSV output = %q, want %q", got, want)
+	}
+}
+
+func TestRunOutputsSummary(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprintln(w, `[{"userId":1,"id":1,"title":"first","completed":true},{"userId":1,"id":2,"title":"second","completed":false},{"userId":1,"id":3,"title":"third","completed":true}]`)
+	}))
+	defer server.Close()
+	var stdout, stderr bytes.Buffer
+	err := run(
+		[]string{"-format", "summary", "-base-url", server.URL},
+		&stdout,
+		&stderr,
+	)
+	if err != nil {
+		t.Fatalf("run() error = %v; stderr = %s", err, stderr.String())
+	}
+	const want = "Total: 3\nCompleted: 2\nPending: 1\n"
+	if got := stdout.String(); got != want {
+		t.Errorf("summary output = %q, want %q", got, want)
 	}
 }
