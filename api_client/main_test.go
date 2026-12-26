@@ -1,0 +1,66 @@
+package main
+
+import (
+	"bytes"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+)
+
+func TestRunUsesCLIOptions(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet {
+			t.Errorf("method = %q, want GET", r.Method)
+		}
+		if r.URL.Path != "/todos" {
+			t.Errorf("path = %q, want /todos", r.URL.Path)
+		}
+		if got := r.URL.Query().Get("userId"); got != "7" {
+			t.Errorf("userId = %q, want 7", got)
+		}
+
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprintln(w, `[{"userId":7,"id":21,"title":"practice CLI flags","completed":true}]`)
+	}))
+	defer server.Close()
+
+	var stdout, stderr bytes.Buffer
+	err := run(
+		[]string{"-user-id", "7", "-base-url", server.URL, "-timeout", "2s"},
+		&stdout,
+		&stderr,
+	)
+	if err != nil {
+		t.Fatalf("run() error = %v; stderr = %s", err, stderr.String())
+	}
+
+	const want = "Found 1 todos for user 7\n- #21: practice CLI flags (completed: true)\n"
+	if got := stdout.String(); got != want {
+		t.Errorf("stdout = %q, want %q", got, want)
+	}
+}
+
+func TestRunRejectsInvalidUserID(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	err := run([]string{"-user-id", "0"}, &stdout, &stderr)
+
+	if err == nil {
+		t.Fatal("run() error = nil, want invalid user ID error")
+	}
+	if got := err.Error(); got != "user ID must be greater than zero: 0" {
+		t.Errorf("error = %q, want invalid user ID message", got)
+	}
+}
+
+func TestRunRejectsNonPositiveTimeout(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	err := run([]string{"-timeout", "0s"}, &stdout, &stderr)
+
+	if err == nil {
+		t.Fatal("run() error = nil, want invalid timeout error")
+	}
+	if got := err.Error(); got != "timeout must be greater than zero" {
+		t.Errorf("error = %q, want invalid timeout message", got)
+	}
+}
