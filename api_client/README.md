@@ -1,26 +1,24 @@
-# Go HTTP and JSON practice
-
-This is a small, separate Go module I can use to practice packages, modules, structs, methods, interfaces, context cancellation, HTTP requests, JSON decoding, and error handling.
-
-The program requests `/todos?userId=1` from the public JSONPlaceholder test API and decodes the JSON array into a slice of `Todo` values. It does not need an API key.
-
-## Run it
-
-Open PowerShell in this folder and run:
-
-```powershell
-go test ./...
-go run .
-```
-
-The tests use Go's local `httptest` server, so they do not call the public internet. The actual program does need an internet connection.
-
-## What to look for
-
-- `go.mod` declares this folder as its own module.
-- `client/todo.go` is a reusable Go package with `Todo`, an interface, and the `GetTodo` and `GetTodosByUserID` methods.
-- `GetTodosByUserID` uses a query parameter and returns a slice (`[]Todo`).
-- `context.WithTimeout` in `main.go` puts a time limit on the request.
-- `http.NewRequestWithContext` sends the request with that context.
-- `json.NewDecoder` decodes the JSON response into Go values.
-- Errors are returned with context, and the tests cover HTTP errors, invalid JSON, and cancellation.
+﻿# Go HTTP and JSON practice
+This folder is a standalone Go module for practicing Go packages, HTTP requests, JSON decoding, contexts, interfaces, and error handling.
+The command-line client fetches todos from the public JSONPlaceholder test API. It supports filtering by user and completion status, limiting the number of results, and choosing text or JSON output. No API key is required.
+## Run
+Run these commands from this folder: `go test ./...`, `go vet ./...`, and `go run .`.
+The tests use a local `httptest` server and do not call the public internet. Running the program against JSONPlaceholder requires an internet connection.
+## CLI options
+| Option | Default | Description |
+| --- | --- | --- |
+| `-user-id` | `1` | Fetch todos for this user ID. |
+| `-completed` | `all` | Choose `all`, `true`, or `false`. |
+| `-limit` | `0` | Maximum number of results. `0` means no limit. |
+| `-format` | `text` | Choose `text` or `json` output. |
+| `-timeout` | `5s` | Maximum time allowed for the request. |
+| `-base-url` | `https://jsonplaceholder.typicode.com` | Base URL of the JSON API. |
+A positive `-limit` is sent to JSONPlaceholder as the `_limit` query parameter.
+## Examples
+- Fetch all todos for the default user in text format: `go run .`
+- Fetch up to three incomplete todos for user 7: `go run . -user-id 7 -completed false -limit 3`
+- Print completed todos for user 7 as a JSON array: `go run . -user-id 7 -completed true -format json`
+## Project structure
+- `main.go` parses CLI options, applies the request timeout, and prints text or JSON output.
+- `client/todo.go` defines `Todo`, the reusable HTTP client, and the `GetTodo`, `GetTodosByUserID`, and filtered `GetTodos` methods.
+- `main_test.go` and `client/todo_test.go` test the CLI and client using local HTTP test servers.
