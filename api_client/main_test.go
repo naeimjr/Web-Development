@@ -347,3 +347,32 @@ func TestRunRejectsNegativeOffset(t *testing.T) {
 		t.Errorf("error = %q, want negative-offset message", got)
 	}
 }
+func TestRunFiltersTitlesCaseInsensitively(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprintln(w, `[{"userId":1,"id":1,"title":"Learn Go","completed":false},{"userId":1,"id":2,"title":"write tests","completed":false},{"userId":1,"id":3,"title":"Go CLI","completed":true}]`)
+	}))
+	defer server.Close()
+	var stdout, stderr bytes.Buffer
+	err := run(
+		[]string{"-title-contains", "go", "-format", "json", "-base-url", server.URL},
+		&stdout,
+		&stderr,
+	)
+	if err != nil {
+		t.Fatalf("run() error = %v; stderr = %s", err, stderr.String())
+	}
+	var got []struct {
+		ID    int    `json:"id"`
+		Title string `json:"title"`
+	}
+	if err := json.Unmarshal(stdout.Bytes(), &got); err != nil {
+		t.Fatalf("stdout is not valid JSON: %v; output = %q", err, stdout.String())
+	}
+	if len(got) != 2 {
+		t.Fatalf("got %d todos, want 2", len(got))
+	}
+	if got[0].ID != 1 || got[1].ID != 3 {
+		t.Errorf("matching todo IDs = [%d, %d], want [1, 3]", got[0].ID, got[1].ID)
+	}
+}

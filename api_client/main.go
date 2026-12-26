@@ -32,6 +32,7 @@ func run(args []string, stdout, stderr io.Writer) error {
 	completedValue := flags.String("completed", "all", "filter todos: all, true, or false")
 	outputFormat := flags.String("format", "text", "output format: text or json")
 	sortBy := flags.String("sort-by", "none", "sort todos: none, id, or title")
+	titleContains := flags.String("title-contains", "", "case-insensitive substring to match in todo titles")
 	sortOrder := flags.String("order", "asc", "sort order: asc or desc")
 	limit := flags.Int("limit", 0, "maximum todos to fetch (0 means no limit)")
 	offset := flags.Int("offset", 0, "number of todos to skip (0 starts at the beginning)")
@@ -89,6 +90,16 @@ func run(args []string, stdout, stderr io.Writer) error {
 		default:
 			return fmt.Errorf("get todos: %w", err)
 		}
+	}
+	if *titleContains != "" {
+		needle := strings.ToLower(*titleContains)
+		filtered := make([]client.Todo, 0, len(todos))
+		for _, todo := range todos {
+			if strings.Contains(strings.ToLower(todo.Title), needle) {
+				filtered = append(filtered, todo)
+			}
+		}
+		todos = filtered
 	}
 	switch *sortBy {
 	case "id":
