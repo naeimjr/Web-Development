@@ -14,6 +14,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"text/tabwriter"
 	"time"
 )
 
@@ -32,7 +33,7 @@ func run(args []string, stdout, stderr io.Writer) error {
 	flags.SetOutput(stderr)
 	userID := flags.Int("user-id", 1, "user ID whose todos to fetch")
 	completedValue := flags.String("completed", "all", "filter todos: all, true, or false")
-	outputFormat := flags.String("format", "text", "output format: text, json, ndjson, csv, or summary")
+	outputFormat := flags.String("format", "text", "output format: text, table, json, ndjson, csv, or summary")
 	sortBy := flags.String("sort-by", "none", "sort todos: none, id, title, or completed")
 	titleContains := flags.String("title-contains", "", "case-insensitive substring to match in todo titles")
 	sortOrder := flags.String("order", "asc", "sort order: asc or desc")
@@ -58,8 +59,8 @@ func run(args []string, stdout, stderr io.Writer) error {
 	if *offset < 0 {
 		return fmt.Errorf("offset cannot be negative: %d", *offset)
 	}
-	if *outputFormat != "text" && *outputFormat != "json" && *outputFormat != "ndjson" && *outputFormat != "csv" && *outputFormat != "summary" {
-		return fmt.Errorf("format must be text, json, ndjson, csv, or summary")
+	if *outputFormat != "text" && *outputFormat != "table" && *outputFormat != "json" && *outputFormat != "ndjson" && *outputFormat != "csv" && *outputFormat != "summary" {
+		return fmt.Errorf("format must be text, table, json, ndjson, csv, or summary")
 	}
 	if *sortBy != "none" && *sortBy != "id" && *sortBy != "title" && *sortBy != "completed" {
 		return fmt.Errorf("sort-by must be none, id, title, or completed")
@@ -140,6 +141,12 @@ func run(args []string, stdout, stderr io.Writer) error {
 		}
 		return nil
 	}
+	if *outputFormat == "table" {
+		if err := writeTodosTable(stdout, todos); err != nil {
+			return err
+		}
+		return nil
+	}
 	if *outputFormat == "ndjson" {
 		encoder := json.NewEncoder(stdout)
 		for _, todo := range todos {
@@ -207,6 +214,24 @@ func writeTodosCSV(stdout io.Writer, todos []client.Todo) error {
 	writer.Flush()
 	if err := writer.Error(); err != nil {
 		return fmt.Errorf("write CSV output: %w", err)
+	}
+	return nil
+}
+
+func writeTodosTable(stdout io.Writer, todos []client.Todo) error {
+	writer := tabwriter.NewWriter(stdout, 0, 0, 2, ' ', 0)
+	if _, err := fmt.Fprintln(writer, "ID\tUSER ID\tCOMPLETED\tTITLE"); err != nil {
+		return fmt.Errorf("write table header: %w", err)
+	}
+	replaceWhitespace := strings.NewReplacer("\t", " ", "\r", " ", "\n", " ")
+	for _, todo := range todos {
+		title := replaceWhitespace.Replace(todo.Title)
+		if _, err := fmt.Fprintf(writer, "%d\t%d\t%t\t%s\n", todo.ID, todo.UserID, todo.Completed, title); err != nil {
+			return fmt.Errorf("write table row: %w", err)
+		}
+	}
+	if err := writer.Flush(); err != nil {
+		return fmt.Errorf("flush table output: %w", err)
 	}
 	return nil
 }

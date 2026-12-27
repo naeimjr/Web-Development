@@ -168,7 +168,7 @@ func TestRunRejectsInvalidOutputFormat(t *testing.T) {
 	if err == nil {
 		t.Fatal("run() error = nil, want invalid format error")
 	}
-	if got := err.Error(); got != "format must be text, json, ndjson, csv, or summary" {
+	if got := err.Error(); got != "format must be text, table, json, ndjson, csv, or summary" {
 		t.Errorf("error = %q, want invalid format message", got)
 	}
 }
@@ -424,6 +424,35 @@ func TestRunOutputsNDJSON(t *testing.T) {
 		if todo.ID != wantIDs[i] {
 			t.Errorf("line %d has ID %d, want %d", i, todo.ID, wantIDs[i])
 		}
+	}
+}
+
+func TestRunOutputsTable(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprintln(w, `[{"userId":7,"id":21,"title":"task\twith tab","completed":true},{"userId":7,"id":22,"title":"line\nbreak","completed":false}]`)
+	}))
+	defer server.Close()
+	args := []string{"-format", "table", "-base-url", server.URL}
+	var stdout, stderr bytes.Buffer
+	if err := run(args, &stdout, &stderr); err != nil {
+		t.Fatalf("run() error = %v; stderr = %s", err, stderr.String())
+	}
+	lines := bytes.Split(bytes.TrimSpace(stdout.Bytes()), []byte("\n"))
+	if len(lines) != 3 {
+		t.Fatalf("got %d table lines, want header plus 2 rows; output = %q", len(lines), stdout.String())
+	}
+	headers := [][]byte{[]byte("ID"), []byte("USER ID"), []byte("COMPLETED"), []byte("TITLE")}
+	values := [][]byte{[]byte("21"), []byte("7"), []byte("true"), []byte("task with tab")}
+	for i, header := range headers {
+		headerIndex := bytes.Index(lines[0], header)
+		valueIndex := bytes.Index(lines[1], values[i])
+		if headerIndex < 0 || valueIndex != headerIndex {
+			t.Errorf("column %q starts at %d in header and %d in row", header, headerIndex, valueIndex)
+		}
+	}
+	if !bytes.Contains(lines[2], []byte("line break")) {
+		t.Errorf("newline in title was not flattened to one line: %q", lines[2])
 	}
 }
 
