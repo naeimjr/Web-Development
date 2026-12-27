@@ -39,6 +39,9 @@ A positive `-limit` is sent as `_limit`; a positive `-offset` is sent as `_start
 CSV output starts with the columns `id`, `userId`, `title`, and `completed`. Titles containing commas are quoted correctly.
 NDJSON output writes one todo object per line, without a surrounding array.
 Table output uses aligned columns and replaces tabs or line breaks in titles with spaces.
+## Retry behavior
+The client retries HTTP statuses `429`, `500`, `502`, `503`, and `504` up to three total attempts, waiting `100ms` between attempts. The wait respects request-context cancellation; other non-success responses are returned as `HTTPStatusError`.
+
 ## Project structure
 - `main.go` parses CLI options, applies filtering and sorting, and writes text, table, JSON, NDJSON, CSV, or summary output to stdout or `-output-file`.
 - `client/todo.go` defines `Todo`, the reusable HTTP client, and the `GetTodo`, `GetTodosByUserID`, and filtered `GetTodos` methods. It exposes typed `HTTPStatusError` and `RequestError` values; `RequestError` unwraps the underlying request error.
@@ -49,6 +52,7 @@ Table output uses aligned columns and replaces tabs or line breaks in titles wit
 `-format summary` reports total, completed, and pending counts for the current results after filtering and pagination.
 
 Example: `go run . -user-id 7 -limit 3 -format summary`
+
 
 
 
