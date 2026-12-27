@@ -28,7 +28,7 @@ func main() {
 	fmt.Fprintf(os.Stderr, "api client: %v\n", err)
 	os.Exit(1)
 }
-func run(args []string, stdout, stderr io.Writer) error {
+func run(args []string, stdout, stderr io.Writer) (runErr error) {
 	flags := flag.NewFlagSet("api_client", flag.ContinueOnError)
 	flags.SetOutput(stderr)
 	userID := flags.Int("user-id", 1, "user ID whose todos to fetch")
@@ -42,6 +42,7 @@ func run(args []string, stdout, stderr io.Writer) error {
 	offset := flags.Int("offset", 0, "number of todos to skip (0 starts at the beginning)")
 	timeout := flags.Duration("timeout", 5*time.Second, "request timeout")
 	baseURL := flags.String("base-url", apiBaseURL, "JSON API base URL")
+	outputFile := flags.String("output-file", "", "write output to a file instead of stdout")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
@@ -139,6 +140,18 @@ func run(args []string, stdout, stderr io.Writer) error {
 			}
 			return left < right
 		})
+	}
+	if *outputFile != "" {
+		file, err := os.Create(*outputFile)
+		if err != nil {
+			return fmt.Errorf("create output file %q: %w", *outputFile, err)
+		}
+		defer func() {
+			if closeErr := file.Close(); closeErr != nil && runErr == nil {
+				runErr = fmt.Errorf("close output file %q: %w", *outputFile, closeErr)
+			}
+		}()
+		stdout = file
 	}
 	if *outputFormat == "summary" {
 		if err := writeTodosSummary(stdout, todos); err != nil {

@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"testing"
 )
 
@@ -120,6 +122,40 @@ func TestRunSendsCompletionFilter(t *testing.T) {
 	)
 	if err != nil {
 		t.Fatalf("run() error = %v; stderr = %s", err, stderr.String())
+	}
+}
+
+func TestRunWritesOutputFile(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprintln(w, `[{"userId":7,"id":21,"title":"save output","completed":true}]`)
+	}))
+	defer server.Close()
+	outputPath := filepath.Join(t.TempDir(), "todos.json")
+	args := []string{
+		"-format", "json",
+		"-base-url", server.URL,
+		"-output-file", outputPath,
+	}
+	var stdout, stderr bytes.Buffer
+	if err := run(args, &stdout, &stderr); err != nil {
+		t.Fatalf("run() error = %v; stderr = %s", err, stderr.String())
+	}
+	if stdout.Len() != 0 {
+		t.Errorf("stdout = %q, want empty when writing to a file", stdout.String())
+	}
+	data, err := os.ReadFile(outputPath)
+	if err != nil {
+		t.Fatalf("ReadFile() error = %v", err)
+	}
+	var got []struct {
+		ID int `json:"id"`
+	}
+	if err := json.Unmarshal(data, &got); err != nil {
+		t.Fatalf("output file is not valid JSON: %v; data = %q", err, data)
+	}
+	if len(got) != 1 || got[0].ID != 21 {
+		t.Errorf("file todos = %+v, want one todo with ID 21", got)
 	}
 }
 
