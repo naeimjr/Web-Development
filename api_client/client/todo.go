@@ -33,6 +33,18 @@ type Client struct {
 	httpClient HTTPDoer
 }
 
+// HTTPStatusError contains details about a non-success HTTP response.
+type HTTPStatusError struct {
+	Method     string
+	Path       string
+	StatusCode int
+	Status     string
+}
+
+func (e *HTTPStatusError) Error() string {
+	return fmt.Sprintf("%s %s returned unexpected status: %s", e.Method, e.Path, e.Status)
+}
+
 // New creates a client for baseURL. If httpClient is nil, http.DefaultClient is used.
 func New(baseURL string, httpClient HTTPDoer) (*Client, error) {
 	baseURL = strings.TrimRight(strings.TrimSpace(baseURL), "/")
@@ -111,7 +123,7 @@ func (c *Client) getJSON(ctx context.Context, path string, dst any) error {
 	defer response.Body.Close()
 
 	if response.StatusCode < http.StatusOK || response.StatusCode >= http.StatusMultipleChoices {
-		return fmt.Errorf("GET %s returned unexpected status: %s", path, response.Status)
+		return &HTTPStatusError{Method: http.MethodGet, Path: path, StatusCode: response.StatusCode, Status: response.Status}
 	}
 
 	body, err := io.ReadAll(io.LimitReader(response.Body, maxResponseBodyBytes+1))

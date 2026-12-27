@@ -371,3 +371,24 @@ func TestGetTodoRejectsOversizedResponse(t *testing.T) {
 		t.Fatalf("GetTodo() error = %v, want error containing %q", err, want)
 	}
 }
+
+func TestGetTodoReturnsTypedHTTPStatusError(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Error(w, "not found", http.StatusNotFound)
+	}))
+	defer server.Close()
+	api, err := New(server.URL, server.Client())
+	if err != nil {
+		t.Fatalf("New() error = %v", err)
+	}
+	_, err = api.GetTodo(context.Background(), 1)
+	var statusErr *HTTPStatusError
+	if !errors.As(err, &statusErr) {
+		t.Fatalf("GetTodo() error = %v, want *HTTPStatusError", err)
+	}
+	if statusErr.StatusCode != http.StatusNotFound ||
+		statusErr.Method != http.MethodGet ||
+		statusErr.Path != "/todos/1" {
+		t.Errorf("HTTPStatusError = %+v, want GET /todos/1 with status 404", statusErr)
+	}
+}
