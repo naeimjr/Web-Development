@@ -36,6 +36,7 @@ func run(args []string, stdout, stderr io.Writer) error {
 	outputFormat := flags.String("format", "text", "output format: text, table, json, ndjson, csv, or summary")
 	sortBy := flags.String("sort-by", "none", "sort todos: none, id, title, or completed")
 	titleContains := flags.String("title-contains", "", "case-insensitive substring to match in todo titles")
+	titleExcludes := flags.String("title-excludes", "", "exclude titles containing this text, ignoring case")
 	sortOrder := flags.String("order", "asc", "sort order: asc or desc")
 	limit := flags.Int("limit", 0, "maximum todos to fetch (0 means no limit)")
 	offset := flags.Int("offset", 0, "number of todos to skip (0 starts at the beginning)")
@@ -99,6 +100,16 @@ func run(args []string, stdout, stderr io.Writer) error {
 		filtered := make([]client.Todo, 0, len(todos))
 		for _, todo := range todos {
 			if strings.Contains(strings.ToLower(todo.Title), needle) {
+				filtered = append(filtered, todo)
+			}
+		}
+		todos = filtered
+	}
+	if *titleExcludes != "" {
+		needle := strings.ToLower(*titleExcludes)
+		filtered := make([]client.Todo, 0, len(todos))
+		for _, todo := range todos {
+			if !strings.Contains(strings.ToLower(todo.Title), needle) {
 				filtered = append(filtered, todo)
 			}
 		}
