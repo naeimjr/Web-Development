@@ -13,19 +13,22 @@ The tests use a local `httptest` server and do not call the public internet. Run
 | `-offset` | `0` | Number of todos to skip; `0` starts at the beginning. |
 | `-title-contains` | empty | Keep titles containing this text, ignoring case. |
 | `-title-excludes` | empty | Exclude titles containing this text, ignoring case. |
+| `-min-id` | `0` | Include IDs greater than or equal to this value; `0` disables the lower bound. |
+| `-max-id` | `0` | Include IDs less than or equal to this value; `0` disables the upper bound. |
 | `-format` | `text` | Choose `text`, `table`, `json`, `ndjson`, `csv`, or `summary`. |
 | `-sort-by` | `none` | Sort by `none`, `id`, `title`, or `completed`. |
 | `-order` | `asc` | Choose `asc` or `desc` when sorting. |
 | `-timeout` | `5s` | Maximum time allowed for the request. |
 | `-base-url` | `https://jsonplaceholder.typicode.com` | Base URL of the JSON API. |
 | `-output-file` | empty | Write formatted output to this path instead of stdout; an existing file is replaced. |
-A positive `-limit` is sent as `_limit`; a positive `-offset` is sent as `_start`. Title filters run locally after the API returns the requested page, so filtering may leave fewer than the requested `-limit` results.
+A positive `-limit` is sent as `_limit`; a positive `-offset` is sent as `_start`. Title and ID range filters run locally after the API returns the requested page, so filtering may leave fewer than the requested `-limit` results.
 ## Examples
 - Fetch all todos for the default user: `go run .`
 - Fetch up to three incomplete todos for user 7: `go run . -user-id 7 -completed false -limit 3`
 - Fetch three todos after skipping the first three: `go run . -user-id 7 -limit 3 -offset 3`
 - Search titles case-insensitively: `go run . -user-id 7 -title-contains "AUT"`
 - Exclude titles case-insensitively: `go run . -user-id 7 -title-excludes "aut"`
+- Keep todos with IDs from 120 through 125: `go run . -user-id 7 -min-id 120 -max-id 125`
 - Print todos as JSON: `go run . -user-id 7 -completed true -format json`
 - Export todos as CSV: `go run . -user-id 7 -limit 3 -format csv`
 - Save CSV output to a file: `go run . -user-id 7 -limit 3 -format csv -output-file todos.csv`
@@ -46,6 +49,7 @@ Table output uses aligned columns and replaces tabs or line breaks in titles wit
 `-format summary` reports total, completed, and pending counts for the current results after filtering and pagination.
 
 Example: `go run . -user-id 7 -limit 3 -format summary`
+
 
 
 

@@ -413,6 +413,77 @@ func TestRunFiltersTitlesCaseInsensitively(t *testing.T) {
 	}
 }
 
+func TestRunFiltersTodosByIDRange(t *testing.T) {
+	tests := []struct {
+		name    string
+		minID   string
+		maxID   string
+		wantIDs []int
+	}{
+		{name: "inclusive range", minID: "2", maxID: "8", wantIDs: []int{5}},
+		{name: "equal bounds", minID: "5", maxID: "5", wantIDs: []int{5}},
+		{name: "minimum only", minID: "6", wantIDs: []int{9}},
+		{name: "maximum only", maxID: "4", wantIDs: []int{1}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				fmt.Fprintln(w, `[{"userId":1,"id":1,"title":"first","completed":false},{"userId":1,"id":5,"title":"middle","completed":true},{"userId":1,"id":9,"title":"last","completed":false}]`)
+			}))
+			defer server.Close()
+			args := []string{"-format", "json", "-base-url", server.URL}
+			if test.minID != "" {
+				args = append(args, "-min-id", test.minID)
+			}
+			if test.maxID != "" {
+				args = append(args, "-max-id", test.maxID)
+			}
+			var stdout, stderr bytes.Buffer
+			if err := run(args, &stdout, &stderr); err != nil {
+				t.Fatalf("run() error = %v; stderr = %s", err, stderr.String())
+			}
+			var got []struct {
+				ID int `json:"id"`
+			}
+			if err := json.Unmarshal(stdout.Bytes(), &got); err != nil {
+				t.Fatalf("stdout is not valid JSON: %v; output = %q", err, stdout.String())
+			}
+			if len(got) != len(test.wantIDs) {
+				t.Fatalf("got %d todos, want %d", len(got), len(test.wantIDs))
+			}
+			for i, wantID := range test.wantIDs {
+				if got[i].ID != wantID {
+					t.Errorf("todo %d ID = %d, want %d", i, got[i].ID, wantID)
+				}
+			}
+		})
+	}
+}
+func TestRunRejectsInvalidIDRange(t *testing.T) {
+	tests := []struct {
+		name string
+		args []string
+		want string
+	}{
+		{name: "negative minimum", args: []string{"-min-id", "-1"}, want: "min ID cannot be negative: -1"},
+		{name: "negative maximum", args: []string{"-max-id", "-1"}, want: "max ID cannot be negative: -1"},
+		{name: "minimum exceeds maximum", args: []string{"-min-id", "9", "-max-id", "8"}, want: "min ID cannot exceed max ID: 9 > 8"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			var stdout, stderr bytes.Buffer
+			err := run(test.args, &stdout, &stderr)
+			if err == nil {
+				t.Fatal("run() error = nil, want invalid ID-range error")
+			}
+			if err.Error() != test.want {
+				t.Errorf("error = %q, want %q", err.Error(), test.want)
+			}
+		})
+	}
+}
+
 func TestRunExcludesTitlesCaseInsensitively(t *testing.T) {
 	tests := []struct {
 		name    string
