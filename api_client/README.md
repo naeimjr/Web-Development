@@ -12,7 +12,7 @@ The tests use a local `httptest` server and do not call the public internet. Run
 | `-limit` | `0` | Maximum number of results. `0` means no limit. |
 | `-offset` | `0` | Number of todos to skip; `0` starts at the beginning. |
 | `-title-contains` | empty | Keep titles containing this text, ignoring case. |
-| `-format` | `text` | Choose `text`, `json`, `csv`, or `summary`. |
+| `-format` | `text` | Choose `text`, `json`, `ndjson`, `csv`, or `summary`. |
 | `-sort-by` | `none` | Sort by `none`, `id`, `title`, or `completed`. |
 | `-order` | `asc` | Choose `asc` or `desc` when sorting. |
 | `-timeout` | `5s` | Maximum time allowed for the request. |
@@ -25,11 +25,13 @@ A positive `-limit` is sent as `_limit`; a positive `-offset` is sent as `_start
 - Search titles case-insensitively: `go run . -user-id 7 -title-contains "AUT"`
 - Print todos as JSON: `go run . -user-id 7 -completed true -format json`
 - Export todos as CSV: `go run . -user-id 7 -limit 3 -format csv`
+- Export todos as newline-delimited JSON: `go run . -user-id 7 -limit 3 -format ndjson`
 - Sort incomplete todos by title descending: `go run . -user-id 7 -completed false -limit 3 -sort-by title -order desc`
 - Show completed todos first: `go run . -user-id 7 -sort-by completed -order desc`
 CSV output starts with the columns `id`, `userId`, `title`, and `completed`. Titles containing commas are quoted correctly.
+NDJSON output writes one todo object per line, without a surrounding array.
 ## Project structure
-- `main.go` parses CLI options, applies filtering and sorting, and prints text, JSON, or CSV output.
+- `main.go` parses CLI options, applies filtering and sorting, and prints text, JSON, NDJSON, CSV, or summary output.
 - `client/todo.go` defines `Todo`, the reusable HTTP client, and the `GetTodo`, `GetTodosByUserID`, and filtered `GetTodos` methods.
 - `main_test.go` and `client/todo_test.go` test the CLI and client using local HTTP test servers.
 
@@ -38,4 +40,5 @@ CSV output starts with the columns `id`, `userId`, `title`, and `completed`. Tit
 `-format summary` reports total, completed, and pending counts for the current results after filtering and pagination.
 
 Example: `go run . -user-id 7 -limit 3 -format summary`
+
 

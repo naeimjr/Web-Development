@@ -168,7 +168,7 @@ func TestRunRejectsInvalidOutputFormat(t *testing.T) {
 	if err == nil {
 		t.Fatal("run() error = nil, want invalid format error")
 	}
-	if got := err.Error(); got != "format must be text, json, csv, or summary" {
+	if got := err.Error(); got != "format must be text, json, ndjson, csv, or summary" {
 		t.Errorf("error = %q, want invalid format message", got)
 	}
 }
@@ -395,6 +395,35 @@ func TestRunOutputsCSV(t *testing.T) {
 	const want = "id,userId,title,completed\n21,7,\"write, CSV output\",true\n"
 	if got := stdout.String(); got != want {
 		t.Errorf("CSV output = %q, want %q", got, want)
+	}
+}
+
+func TestRunOutputsNDJSON(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprintln(w, `[{"userId":7,"id":21,"title":"learn NDJSON","completed":true},{"userId":7,"id":22,"title":"one object per line","completed":false}]`)
+	}))
+	defer server.Close()
+	args := []string{"-format", "ndjson", "-base-url", server.URL}
+	var stdout, stderr bytes.Buffer
+	if err := run(args, &stdout, &stderr); err != nil {
+		t.Fatalf("run() error = %v; stderr = %s", err, stderr.String())
+	}
+	lines := bytes.Split(bytes.TrimSpace(stdout.Bytes()), []byte("\n"))
+	wantIDs := []int{21, 22}
+	if len(lines) != len(wantIDs) {
+		t.Fatalf("got %d JSON lines, want %d; output = %q", len(lines), len(wantIDs), stdout.String())
+	}
+	for i, line := range lines {
+		var todo struct {
+			ID int `json:"id"`
+		}
+		if err := json.Unmarshal(line, &todo); err != nil {
+			t.Fatalf("line %d is not valid JSON: %v; line = %q", i, err, line)
+		}
+		if todo.ID != wantIDs[i] {
+			t.Errorf("line %d has ID %d, want %d", i, todo.ID, wantIDs[i])
+		}
 	}
 }
 
