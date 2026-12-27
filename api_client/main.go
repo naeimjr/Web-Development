@@ -37,6 +37,8 @@ func run(args []string, stdout, stderr io.Writer) (runErr error) {
 	sortBy := flags.String("sort-by", "none", "sort todos: none, id, title, or completed")
 	titleContains := flags.String("title-contains", "", "case-insensitive substring to match in todo titles")
 	titleExcludes := flags.String("title-excludes", "", "exclude titles containing this text, ignoring case")
+	minID := flags.Int("min-id", 0, "minimum todo ID to include (0 disables)")
+	maxID := flags.Int("max-id", 0, "maximum todo ID to include (0 disables)")
 	sortOrder := flags.String("order", "asc", "sort order: asc or desc")
 	limit := flags.Int("limit", 0, "maximum todos to fetch (0 means no limit)")
 	offset := flags.Int("offset", 0, "number of todos to skip (0 starts at the beginning)")
@@ -60,6 +62,15 @@ func run(args []string, stdout, stderr io.Writer) (runErr error) {
 	}
 	if *offset < 0 {
 		return fmt.Errorf("offset cannot be negative: %d", *offset)
+	}
+	if *minID < 0 {
+		return fmt.Errorf("min ID cannot be negative: %d", *minID)
+	}
+	if *maxID < 0 {
+		return fmt.Errorf("max ID cannot be negative: %d", *maxID)
+	}
+	if *minID > 0 && *maxID > 0 && *minID > *maxID {
+		return fmt.Errorf("min ID cannot exceed max ID: %d > %d", *minID, *maxID)
 	}
 	if *outputFormat != "text" && *outputFormat != "table" && *outputFormat != "json" && *outputFormat != "ndjson" && *outputFormat != "csv" && *outputFormat != "summary" {
 		return fmt.Errorf("format must be text, table, json, ndjson, csv, or summary")
@@ -113,6 +124,19 @@ func run(args []string, stdout, stderr io.Writer) (runErr error) {
 			if !strings.Contains(strings.ToLower(todo.Title), needle) {
 				filtered = append(filtered, todo)
 			}
+		}
+		todos = filtered
+	}
+	if *minID > 0 || *maxID > 0 {
+		filtered := make([]client.Todo, 0, len(todos))
+		for _, todo := range todos {
+			if *minID > 0 && todo.ID < *minID {
+				continue
+			}
+			if *maxID > 0 && todo.ID > *maxID {
+				continue
+			}
+			filtered = append(filtered, todo)
 		}
 		todos = filtered
 	}
