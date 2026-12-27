@@ -356,3 +356,18 @@ func TestGetTodoSendsUserAgent(t *testing.T) {
 		t.Fatalf("GetTodo() error = %v", err)
 	}
 }
+func TestGetTodoRejectsOversizedResponse(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, strings.Repeat(" ", maxResponseBodyBytes+1))
+	}))
+	defer server.Close()
+	api, err := New(server.URL, server.Client())
+	if err != nil {
+		t.Fatalf("New() error = %v", err)
+	}
+	_, err = api.GetTodo(context.Background(), 1)
+	want := fmt.Sprintf("exceeds %d-byte limit", maxResponseBodyBytes)
+	if err == nil || !strings.Contains(err.Error(), want) {
+		t.Fatalf("GetTodo() error = %v, want error containing %q", err, want)
+	}
+}

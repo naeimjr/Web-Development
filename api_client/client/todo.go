@@ -4,11 +4,14 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
 )
+
+const maxResponseBodyBytes = 4 << 20
 
 // Todo is one task returned by the JSONPlaceholder test API.
 type Todo struct {
@@ -111,7 +114,14 @@ func (c *Client) getJSON(ctx context.Context, path string, dst any) error {
 		return fmt.Errorf("GET %s returned unexpected status: %s", path, response.Status)
 	}
 
-	if err := json.NewDecoder(response.Body).Decode(dst); err != nil {
+	body, err := io.ReadAll(io.LimitReader(response.Body, maxResponseBodyBytes+1))
+	if err != nil {
+		return fmt.Errorf("read JSON response from %s: %w", path, err)
+	}
+	if len(body) > maxResponseBodyBytes {
+		return fmt.Errorf("JSON response from %s exceeds %d-byte limit", path, maxResponseBodyBytes)
+	}
+	if err := json.Unmarshal(body, dst); err != nil {
 		return fmt.Errorf("decode JSON response from %s: %w", path, err)
 	}
 
