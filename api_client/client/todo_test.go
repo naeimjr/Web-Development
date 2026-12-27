@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -421,4 +422,90 @@ type requestErrorTestDoer struct {
 
 func (d requestErrorTestDoer) Do(_ *http.Request) (*http.Response, error) {
 	return nil, d.err
+}
+
+func TestIsRetryableStatusCode(t *testing.T) {
+	tests := []struct {
+		name string
+		code int
+		want bool
+	}{
+		{name: "too many requests", code: http.StatusTooManyRequests, want: true},
+		{name: "internal server error", code: http.StatusInternalServerError, want: true},
+		{name: "bad gateway", code: http.StatusBadGateway, want: true},
+		{name: "service unavailable", code: http.StatusServiceUnavailable, want: true},
+		{name: "gateway timeout", code: http.StatusGatewayTimeout, want: true},
+		{name: "not found", code: http.StatusNotFound, want: false},
+		{name: "success", code: http.StatusOK, want: false},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if got := isRetryableStatusCode(test.code); got != test.want {
+				t.Errorf("isRetryableStatusCode(%d) = %t, want %t", test.code, got, test.want)
+			}
+		})
+	}
+}
+func TestGetTodoRetriesTransientStatus(t *testing.T) {
+	var mu sync.Mutex
+	attempts := 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		mu.Lock()
+		attempts++
+		currentAttempt := attempts
+		mu.Unlock()
+		if currentAttempt < maxRequestAttempts {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprintln(w, `{"userId":7,"id":1,"title":"recovered","completed":false}`)
+	}))
+	defer server.Close()
+	api, err := New(server.URL, server.Client())
+	if err != nil {
+		t.Fatalf("New() error = %v", err)
+	}
+	todo, err := api.GetTodo(context.Background(), 1)
+	if err != nil {
+		t.Fatalf("GetTodo() error = %v", err)
+	}
+	if todo.ID != 1 {
+		t.Errorf("todo ID = %d, want 1", todo.ID)
+	}
+	mu.Lock()
+	gotAttempts := attempts
+	mu.Unlock()
+	if gotAttempts != maxRequestAttempts {
+		t.Errorf("request attempts = %d, want %d", gotAttempts, maxRequestAttempts)
+	}
+}
+func TestGetTodoStopsAfterRetryLimit(t *testing.T) {
+	var mu sync.Mutex
+	attempts := 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		mu.Lock()
+		attempts++
+		mu.Unlock()
+		w.WriteHeader(http.StatusServiceUnavailable)
+	}))
+	defer server.Close()
+	api, err := New(server.URL, server.Client())
+	if err != nil {
+		t.Fatalf("New() error = %v", err)
+	}
+	_, err = api.GetTodo(context.Background(), 1)
+	var statusErr *HTTPStatusError
+	if !errors.As(err, &statusErr) {
+		t.Fatalf("GetTodo() error = %v, want *HTTPStatusError", err)
+	}
+	if statusErr.StatusCode != http.StatusServiceUnavailable {
+		t.Errorf("status code = %d, want %d", statusErr.StatusCode, http.StatusServiceUnavailable)
+	}
+	mu.Lock()
+	gotAttempts := attempts
+	mu.Unlock()
+	if gotAttempts != maxRequestAttempts {
+		t.Errorf("request attempts = %d, want %d", gotAttempts, maxRequestAttempts)
+	}
 }

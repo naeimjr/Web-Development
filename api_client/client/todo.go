@@ -9,9 +9,15 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"time"
 )
 
 const maxResponseBodyBytes = 4 << 20
+
+const (
+	maxRequestAttempts = 3
+	requestRetryDelay  = 100 * time.Millisecond
+)
 
 // Todo is one task returned by the JSONPlaceholder test API.
 type Todo struct {
@@ -121,6 +127,30 @@ func (c *Client) GetTodosByUserID(ctx context.Context, userID int) ([]Todo, erro
 	return todos, nil
 }
 
+// isRetryableStatusCode reports whether a response status may succeed on retry.
+func isRetryableStatusCode(statusCode int) bool {
+	switch statusCode {
+	case http.StatusTooManyRequests,
+		http.StatusInternalServerError,
+		http.StatusBadGateway,
+		http.StatusServiceUnavailable,
+		http.StatusGatewayTimeout:
+		return true
+	default:
+		return false
+	}
+}
+func waitForRetry(ctx context.Context) error {
+	timer := time.NewTimer(requestRetryDelay)
+	defer timer.Stop()
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-timer.C:
+		return nil
+	}
+}
+
 // getJSON sends a GET request and decodes a successful JSON response into dst.
 func (c *Client) getJSON(ctx context.Context, path string, dst any) error {
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, c.baseURL+path, nil)
@@ -130,9 +160,23 @@ func (c *Client) getJSON(ctx context.Context, path string, dst any) error {
 	request.Header.Set("Accept", "application/json")
 	request.Header.Set("User-Agent", "go-api-client-practice/1.0")
 
-	response, err := c.httpClient.Do(request)
-	if err != nil {
-		return &RequestError{Method: request.Method, Path: path, Err: err}
+	var response *http.Response
+	for attempt := 1; attempt <= maxRequestAttempts; attempt++ {
+		response, err = c.httpClient.Do(request.Clone(ctx))
+		if err != nil {
+			return &RequestError{Method: request.Method, Path: path, Err: err}
+		}
+		if isRetryableStatusCode(response.StatusCode) && attempt < maxRequestAttempts {
+			_ = response.Body.Close()
+			if err := waitForRetry(ctx); err != nil {
+				return &RequestError{Method: request.Method, Path: path, Err: err}
+			}
+			continue
+		}
+		break
+	}
+	if response == nil {
+		return fmt.Errorf("request attempts exhausted for %s %s", request.Method, path)
 	}
 	defer response.Body.Close()
 
