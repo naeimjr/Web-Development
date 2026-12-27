@@ -45,6 +45,20 @@ func (e *HTTPStatusError) Error() string {
 	return fmt.Sprintf("%s %s returned unexpected status: %s", e.Method, e.Path, e.Status)
 }
 
+// RequestError contains details about a request that could not be sent.
+type RequestError struct {
+	Method string
+	Path   string
+	Err    error
+}
+
+func (e *RequestError) Error() string {
+	return fmt.Sprintf("send %s request to %s: %v", e.Method, e.Path, e.Err)
+}
+func (e *RequestError) Unwrap() error {
+	return e.Err
+}
+
 // New creates a client for baseURL. If httpClient is nil, http.DefaultClient is used.
 func New(baseURL string, httpClient HTTPDoer) (*Client, error) {
 	baseURL = strings.TrimRight(strings.TrimSpace(baseURL), "/")
@@ -118,7 +132,7 @@ func (c *Client) getJSON(ctx context.Context, path string, dst any) error {
 
 	response, err := c.httpClient.Do(request)
 	if err != nil {
-		return fmt.Errorf("send GET request to %s: %w", path, err)
+		return &RequestError{Method: request.Method, Path: path, Err: err}
 	}
 	defer response.Body.Close()
 

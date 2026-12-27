@@ -392,3 +392,33 @@ func TestGetTodoReturnsTypedHTTPStatusError(t *testing.T) {
 		t.Errorf("HTTPStatusError = %+v, want GET /todos/1 with status 404", statusErr)
 	}
 }
+
+func TestGetTodoReturnsTypedRequestError(t *testing.T) {
+	sentinel := errors.New("dial failed")
+	api, err := New("https://example.test", requestErrorTestDoer{err: sentinel})
+	if err != nil {
+		t.Fatalf("New() error = %v", err)
+	}
+	_, err = api.GetTodo(context.Background(), 1)
+	var requestErr *RequestError
+	if !errors.As(err, &requestErr) {
+		t.Fatalf("GetTodo() error = %v, want *RequestError", err)
+	}
+	if !errors.Is(err, sentinel) {
+		t.Errorf("errors.Is(%v, sentinel) = false, want true", err)
+	}
+	if requestErr.Method != http.MethodGet || requestErr.Path != "/todos/1" {
+		t.Errorf("RequestError = %+v, want GET /todos/1", requestErr)
+	}
+	if got, want := err.Error(), "send GET request to /todos/1: dial failed"; got != want {
+		t.Errorf("error = %q, want %q", got, want)
+	}
+}
+
+type requestErrorTestDoer struct {
+	err error
+}
+
+func (d requestErrorTestDoer) Do(_ *http.Request) (*http.Response, error) {
+	return nil, d.err
+}
