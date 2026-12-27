@@ -377,6 +377,45 @@ func TestRunFiltersTitlesCaseInsensitively(t *testing.T) {
 	}
 }
 
+func TestRunExcludesTitlesCaseInsensitively(t *testing.T) {
+	tests := []struct {
+		name    string
+		args    []string
+		wantIDs []int
+	}{
+		{name: "exclusion only", args: []string{"-title-excludes", "GO"}, wantIDs: []int{2}},
+		{name: "include and exclude combine", args: []string{"-title-contains", "go", "-title-excludes", "CLI"}, wantIDs: []int{1, 4}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				fmt.Fprintln(w, `[{"userId":1,"id":1,"title":"Learn Go","completed":false},{"userId":1,"id":2,"title":"write tests","completed":false},{"userId":1,"id":3,"title":"Go CLI","completed":true},{"userId":1,"id":4,"title":"Go tooling","completed":false}]`)
+			}))
+			defer server.Close()
+			args := append([]string{"-format", "json", "-base-url", server.URL}, test.args...)
+			var stdout, stderr bytes.Buffer
+			if err := run(args, &stdout, &stderr); err != nil {
+				t.Fatalf("run() error = %v; stderr = %s", err, stderr.String())
+			}
+			var got []struct {
+				ID int `json:"id"`
+			}
+			if err := json.Unmarshal(stdout.Bytes(), &got); err != nil {
+				t.Fatalf("stdout is not valid JSON: %v; output = %q", err, stdout.String())
+			}
+			if len(got) != len(test.wantIDs) {
+				t.Fatalf("got %d todos, want %d", len(got), len(test.wantIDs))
+			}
+			for i, wantID := range test.wantIDs {
+				if got[i].ID != wantID {
+					t.Errorf("todo %d ID = %d, want %d", i, got[i].ID, wantID)
+				}
+			}
+		})
+	}
+}
+
 func TestRunOutputsCSV(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")

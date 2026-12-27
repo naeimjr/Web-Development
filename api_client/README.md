@@ -12,17 +12,19 @@ The tests use a local `httptest` server and do not call the public internet. Run
 | `-limit` | `0` | Maximum number of results. `0` means no limit. |
 | `-offset` | `0` | Number of todos to skip; `0` starts at the beginning. |
 | `-title-contains` | empty | Keep titles containing this text, ignoring case. |
+| `-title-excludes` | empty | Exclude titles containing this text, ignoring case. |
 | `-format` | `text` | Choose `text`, `table`, `json`, `ndjson`, `csv`, or `summary`. |
 | `-sort-by` | `none` | Sort by `none`, `id`, `title`, or `completed`. |
 | `-order` | `asc` | Choose `asc` or `desc` when sorting. |
 | `-timeout` | `5s` | Maximum time allowed for the request. |
 | `-base-url` | `https://jsonplaceholder.typicode.com` | Base URL of the JSON API. |
-A positive `-limit` is sent as `_limit`; a positive `-offset` is sent as `_start`. Title filtering happens locally after the API returns the requested page, so filtering may leave fewer than the requested `-limit` results.
+A positive `-limit` is sent as `_limit`; a positive `-offset` is sent as `_start`. Title filters run locally after the API returns the requested page, so filtering may leave fewer than the requested `-limit` results.
 ## Examples
 - Fetch all todos for the default user: `go run .`
 - Fetch up to three incomplete todos for user 7: `go run . -user-id 7 -completed false -limit 3`
 - Fetch three todos after skipping the first three: `go run . -user-id 7 -limit 3 -offset 3`
 - Search titles case-insensitively: `go run . -user-id 7 -title-contains "AUT"`
+- Exclude titles case-insensitively: `go run . -user-id 7 -title-excludes "aut"`
 - Print todos as JSON: `go run . -user-id 7 -completed true -format json`
 - Export todos as CSV: `go run . -user-id 7 -limit 3 -format csv`
 - Export todos as newline-delimited JSON: `go run . -user-id 7 -limit 3 -format ndjson`
@@ -42,6 +44,7 @@ Table output uses aligned columns and replaces tabs or line breaks in titles wit
 `-format summary` reports total, completed, and pending counts for the current results after filtering and pagination.
 
 Example: `go run . -user-id 7 -limit 3 -format summary`
+
 
 
 
