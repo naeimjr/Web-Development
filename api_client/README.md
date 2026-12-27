@@ -32,7 +32,7 @@ CSV output starts with the columns `id`, `userId`, `title`, and `completed`. Tit
 NDJSON output writes one todo object per line, without a surrounding array.
 ## Project structure
 - `main.go` parses CLI options, applies filtering and sorting, and prints text, JSON, NDJSON, CSV, or summary output.
-- `client/todo.go` defines `Todo`, the reusable HTTP client, and the `GetTodo`, `GetTodosByUserID`, and filtered `GetTodos` methods.
+- `client/todo.go` defines `Todo`, the reusable HTTP client, and the `GetTodo`, `GetTodosByUserID`, and filtered `GetTodos` methods. It exposes typed `HTTPStatusError` and `RequestError` values; `RequestError` unwraps the underlying request error.
 - `main_test.go` and `client/todo_test.go` test the CLI and client using local HTTP test servers.
 
 ## Summary output
@@ -40,5 +40,6 @@ NDJSON output writes one todo object per line, without a surrounding array.
 `-format summary` reports total, completed, and pending counts for the current results after filtering and pagination.
 
 Example: `go run . -user-id 7 -limit 3 -format summary`
+
 
 
