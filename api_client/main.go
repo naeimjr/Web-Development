@@ -32,8 +32,8 @@ func run(args []string, stdout, stderr io.Writer) error {
 	flags.SetOutput(stderr)
 	userID := flags.Int("user-id", 1, "user ID whose todos to fetch")
 	completedValue := flags.String("completed", "all", "filter todos: all, true, or false")
-	outputFormat := flags.String("format", "text", "output format: text, json, csv, or summary")
-	sortBy := flags.String("sort-by", "none", "sort todos: none, id, or title")
+	outputFormat := flags.String("format", "text", "output format: text, json, ndjson, csv, or summary")
+	sortBy := flags.String("sort-by", "none", "sort todos: none, id, title, or completed")
 	titleContains := flags.String("title-contains", "", "case-insensitive substring to match in todo titles")
 	sortOrder := flags.String("order", "asc", "sort order: asc or desc")
 	limit := flags.Int("limit", 0, "maximum todos to fetch (0 means no limit)")
@@ -58,8 +58,8 @@ func run(args []string, stdout, stderr io.Writer) error {
 	if *offset < 0 {
 		return fmt.Errorf("offset cannot be negative: %d", *offset)
 	}
-	if *outputFormat != "text" && *outputFormat != "json" && *outputFormat != "csv" && *outputFormat != "summary" {
-		return fmt.Errorf("format must be text, json, csv, or summary")
+	if *outputFormat != "text" && *outputFormat != "json" && *outputFormat != "ndjson" && *outputFormat != "csv" && *outputFormat != "summary" {
+		return fmt.Errorf("format must be text, json, ndjson, csv, or summary")
 	}
 	if *sortBy != "none" && *sortBy != "id" && *sortBy != "title" && *sortBy != "completed" {
 		return fmt.Errorf("sort-by must be none, id, title, or completed")
@@ -137,6 +137,15 @@ func run(args []string, stdout, stderr io.Writer) error {
 	if *outputFormat == "csv" {
 		if err := writeTodosCSV(stdout, todos); err != nil {
 			return err
+		}
+		return nil
+	}
+	if *outputFormat == "ndjson" {
+		encoder := json.NewEncoder(stdout)
+		for _, todo := range todos {
+			if err := encoder.Encode(todo); err != nil {
+				return fmt.Errorf("write NDJSON output: %w", err)
+			}
 		}
 		return nil
 	}
