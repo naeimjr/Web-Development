@@ -13,7 +13,7 @@ The tests use a local `httptest` server and do not call the public internet. Run
 | `-offset` | `0` | Number of todos to skip; `0` starts at the beginning. |
 | `-title-contains` | empty | Keep titles containing this text, ignoring case. |
 | `-format` | `text` | Choose `text`, `json`, `csv`, or `summary`. |
-| `-sort-by` | `none` | Sort by `none`, `id`, or `title`. |
+| `-sort-by` | `none` | Sort by `none`, `id`, `title`, or `completed`. |
 | `-order` | `asc` | Choose `asc` or `desc` when sorting. |
 | `-timeout` | `5s` | Maximum time allowed for the request. |
 | `-base-url` | `https://jsonplaceholder.typicode.com` | Base URL of the JSON API. |
@@ -26,6 +26,7 @@ A positive `-limit` is sent as `_limit`; a positive `-offset` is sent as `_start
 - Print todos as JSON: `go run . -user-id 7 -completed true -format json`
 - Export todos as CSV: `go run . -user-id 7 -limit 3 -format csv`
 - Sort incomplete todos by title descending: `go run . -user-id 7 -completed false -limit 3 -sort-by title -order desc`
+- Show completed todos first: `go run . -user-id 7 -sort-by completed -order desc`
 CSV output starts with the columns `id`, `userId`, `title`, and `completed`. Titles containing commas are quoted correctly.
 ## Project structure
 - `main.go` parses CLI options, applies filtering and sorting, and prints text, JSON, or CSV output.
@@ -37,3 +38,4 @@ CSV output starts with the columns `id`, `userId`, `title`, and `completed`. Tit
 `-format summary` reports total, completed, and pending counts for the current results after filtering and pagination.
 
 Example: `go run . -user-id 7 -limit 3 -format summary`
+

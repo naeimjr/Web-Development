@@ -252,7 +252,7 @@ func TestRunRejectsInvalidSortBy(t *testing.T) {
 	if err == nil {
 		t.Fatal("run() error = nil, want invalid sort option error")
 	}
-	if got := err.Error(); got != "sort-by must be none, id, or title" {
+	if got := err.Error(); got != "sort-by must be none, id, title, or completed" {
 		t.Errorf("error = %q, want invalid sort option message", got)
 	}
 }
@@ -416,5 +416,49 @@ func TestRunOutputsSummary(t *testing.T) {
 	const want = "Total: 3\nCompleted: 2\nPending: 1\n"
 	if got := stdout.String(); got != want {
 		t.Errorf("summary output = %q, want %q", got, want)
+	}
+}
+
+func TestRunSortsTodosByCompleted(t *testing.T) {
+	tests := []struct {
+		name    string
+		order   string
+		wantIDs []int
+	}{
+		{name: "ascending puts pending first", order: "asc", wantIDs: []int{2, 1, 3}},
+		{name: "descending puts completed first", order: "desc", wantIDs: []int{1, 3, 2}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				fmt.Fprintln(w, `[{"userId":1,"id":1,"title":"done one","completed":true},{"userId":1,"id":2,"title":"pending","completed":false},{"userId":1,"id":3,"title":"done two","completed":true}]`)
+			}))
+			defer server.Close()
+			args := []string{
+				"-format", "json",
+				"-base-url", server.URL,
+				"-sort-by", "completed",
+				"-order", test.order,
+			}
+			var stdout, stderr bytes.Buffer
+			if err := run(args, &stdout, &stderr); err != nil {
+				t.Fatalf("run() error = %v; stderr = %s", err, stderr.String())
+			}
+			var got []struct {
+				ID int `json:"id"`
+			}
+			if err := json.Unmarshal(stdout.Bytes(), &got); err != nil {
+				t.Fatalf("stdout is not valid JSON: %v; output = %q", err, stdout.String())
+			}
+			if len(got) != len(test.wantIDs) {
+				t.Fatalf("got %d todos, want %d", len(got), len(test.wantIDs))
+			}
+			for i, wantID := range test.wantIDs {
+				if got[i].ID != wantID {
+					t.Errorf("todo %d ID = %d, want %d", i, got[i].ID, wantID)
+				}
+			}
+		})
 	}
 }

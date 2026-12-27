@@ -61,8 +61,8 @@ func run(args []string, stdout, stderr io.Writer) error {
 	if *outputFormat != "text" && *outputFormat != "json" && *outputFormat != "csv" && *outputFormat != "summary" {
 		return fmt.Errorf("format must be text, json, csv, or summary")
 	}
-	if *sortBy != "none" && *sortBy != "id" && *sortBy != "title" {
-		return fmt.Errorf("sort-by must be none, id, or title")
+	if *sortBy != "none" && *sortBy != "id" && *sortBy != "title" && *sortBy != "completed" {
+		return fmt.Errorf("sort-by must be none, id, title, or completed")
 	}
 	if *sortOrder != "asc" && *sortOrder != "desc" {
 		return fmt.Errorf("order must be asc or desc")
@@ -104,6 +104,13 @@ func run(args []string, stdout, stderr io.Writer) error {
 		todos = filtered
 	}
 	switch *sortBy {
+	case "completed":
+		sort.SliceStable(todos, func(i, j int) bool {
+			if *sortOrder == "desc" {
+				return todos[i].Completed && !todos[j].Completed
+			}
+			return !todos[i].Completed && todos[j].Completed
+		})
 	case "id":
 		sort.SliceStable(todos, func(i, j int) bool {
 			if *sortOrder == "desc" {
